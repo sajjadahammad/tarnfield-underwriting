@@ -9,7 +9,7 @@ export const cn = (...v: ClassValue[]) => merge(clsx(v));
 
 const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o });
 const day = f({ month: "short", day: "numeric", year: "numeric" });
-const stamp = f({ month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const stamp = f({ month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const ok = (d: Date) => !Number.isNaN(+d);
 export const fmtDate = (v?: string | Date | null) => { if (!v) return "—"; const d = new Date(v); return ok(d) ? day.format(d) : String(v); };
 export const fmtStamp = (v?: string | Date | null) => { if (!v) return "—"; const d = new Date(v); return ok(d) ? `${stamp.format(d)} UTC` : String(v); };

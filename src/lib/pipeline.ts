@@ -1,3 +1,4 @@
+import { activateDueGuides } from "./guide/schedule";
 import { and, asc, count, desc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
 import { db, t } from "@/db";
 import { clearanceAgent } from "./agents/clearance";
@@ -17,6 +18,7 @@ const STALE_MS = 10 * 60_000;
 export const INBOX_ADDRESS = "submissions@tarnfield.example";
 
 export async function activeConfig() {
+  await activateDueGuides();
   const [[guide], prompts] = await Promise.all([
     db.select().from(t.guideVersions).where(eq(t.guideVersions.status, "active")),
     db.select().from(t.promptVersions).where(eq(t.promptVersions.status, "active")),

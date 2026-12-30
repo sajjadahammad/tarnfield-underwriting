@@ -1,3 +1,4 @@
+import { activateDueGuides } from "./guide/schedule";
 import "server-only";
 import { asc, avg, count, desc, eq, sql } from "drizzle-orm";
 import { db, t } from "@/db";
@@ -65,15 +66,16 @@ export async function auditRecord(id: string): Promise<AuditRecord | null> {
   return r ? plain({ ...r, verified: verifyRecord(r) }) : null;
 }
 export type GovernanceData = {
-  records: AuditRecord[]; guides: { version: string; status: string; changeSummary: string; author: string; pdfPath: string | null; createdAt: string }[];
+  records: AuditRecord[]; guides: { version: string; status: string; changeSummary: string; author: string; pdfPath: string | null; createdAt: string; effectiveDate: string }[];
   prompts: Json<typeof t.promptVersions.$inferSelect>[]; approvals: Json<typeof t.changeApprovals.$inferSelect>[]; cases: { id: string; name: string }[];
   runs: (Json<typeof t.evalRuns.$inferSelect> & { passed: number; done: number })[]; results: Json<typeof t.evalResults.$inferSelect>[];
   events: { id: number; submissionId: string | null; actor: string; role: string; action: string; createdAt: string }[];
 };
 export async function governanceData(): Promise<GovernanceData> {
+  await activateDueGuides();
   const g = t.guideVersions, e = t.auditEvents;
   const records = await db.select().from(t.auditRecords).orderBy(desc(t.auditRecords.seq)).limit(200);
-  const guides = await db.select({ version: g.version, status: g.status, changeSummary: g.changeSummary, author: g.author, pdfPath: g.pdfPath, createdAt: g.createdAt }).from(g).orderBy(desc(g.createdAt));
+  const guides = await db.select({ version: g.version, status: g.status, changeSummary: g.changeSummary, author: g.author, pdfPath: g.pdfPath, createdAt: g.createdAt, effectiveDate: sql<string>`${g.content}->>'effectiveDate'` }).from(g).orderBy(desc(g.createdAt));
   const prompts = await db.select().from(t.promptVersions).orderBy(asc(t.promptVersions.agent), desc(t.promptVersions.version));
   const approvals = await db.select().from(t.changeApprovals).orderBy(desc(t.changeApprovals.createdAt));
   const cases = await db.select({ id: t.evalCases.id, name: t.evalCases.name }).from(t.evalCases).orderBy(asc(t.evalCases.id));

@@ -43,7 +43,7 @@ function Audit({ g, rows, record, submission }: P) {
             <AuditPacket key={rec.id} r={rec} /></>
             : row ? <div className="py-6 text-center"><h2 className="display text-title">{row.insuredName}</h2><p className="mb-3 mt-1 text-ink-2">A snapshot is taken when a person decides. This file is still open.</p><StatusBadge s={row.status} /></div> : <p className="text-ink-3">There are no submissions.</p>}
         </section>
-        {events.length > 0 && <section className="card p-5"><h2 className="mb-2 text-card font-semibold">Activity log</h2><ol className="divide-y divide-line">{events.map((e) => <li key={e.id} className="flex flex-wrap gap-x-4 py-2"><time className="cite w-36 text-ink-3">{fmtStamp(e.createdAt)}</time><span className="cite">{e.action}</span><span className="ml-auto text-ink-2">{e.actor}</span></li>)}</ol></section>}
+        {events.length > 0 && <section className="card p-5"><h2 className="mb-2 text-card font-semibold">Activity log</h2><ol className="divide-y divide-line">{events.map((e) => <li key={e.id} className="flex flex-wrap gap-x-4 py-2"><time className="cite w-44 text-ink-3">{fmtStamp(e.createdAt)}</time><span className="cite">{e.action}</span><span className="ml-auto text-ink-2">{e.actor}</span></li>)}</ol></section>}
       </div>
     </div>
   );
@@ -70,13 +70,13 @@ function Evals({ g, role }: P) {
     </div>
   );
 }
-const VT: Record<string, [string, Tone]> = { active: ["Approved & Active", "ok"], draft: ["Draft", "warn"], retired: ["Retired", "mute"], rejected: ["Rejected", "bad"] };
+const VT: Record<string, [string, Tone]> = { active: ["Approved & Active", "ok"], scheduled: ["Approved, not started", "source"], draft: ["Draft", "warn"], retired: ["Retired", "mute"], rejected: ["Rejected", "bad"] };
 function Changes({ g, role }: P) {
   const drafts = [...g.guides.filter((x) => x.status === "draft").map((x) => ({ kind: "guide" as const, id: x.version, name: `Appetite Guide ${x.version}`, ...x, body: null as string | null })), ...g.prompts.filter((x) => x.status === "draft").map((x) => ({ kind: "prompt" as const, name: `${AGENT_LABEL[x.agent as AgentName]} prompt ${x.version}`, ...x, pdfPath: null as string | null }))];
   return (
     <div className="space-y-4">
       {drafts.length > 0 && <section className="glass p-4"><h2 className="display mb-3 text-title-sm">Waiting for approval</h2><div className="grid gap-3 lg:grid-cols-2">{drafts.map((d) => <Draft key={d.name} d={d} role={role} runs={g.runs} />)}</div></section>}
-      <Versions title="Appetite Guide" rows={g.guides.map((x) => ({ key: x.version, name: x.version, ...x, extra: x.pdfPath ? <a className="inline-flex items-center gap-1 underline" href={x.pdfPath} target="_blank" rel="noreferrer"><FileText className="size-3.5" />22-page PDF</a> : null }))} />
+      <Versions title="Appetite Guide" rows={g.guides.map((x) => ({ key: x.version, name: `${x.version}, effective ${fmtDate(x.effectiveDate)}`, ...x, extra: x.pdfPath ? <a className="inline-flex items-center gap-1 underline" href={x.pdfPath} target="_blank" rel="noreferrer"><FileText className="size-3.5" />22-page PDF</a> : null }))} />
       <Versions title="Agent prompts" rows={g.prompts.map((x) => ({ key: x.id, name: `${AGENT_LABEL[x.agent as AgentName]} ${x.version}`, ...x, extra: <PromptText body={x.body} /> }))} />
       <section className="card p-5"><h2 className="mb-2 text-card font-semibold">Sign-off history</h2><ol className="divide-y divide-line">{g.approvals.map((a) => <li key={a.id} className="py-2.5"><div className="flex flex-wrap items-center gap-2"><Badge tone={a.action === "approved" ? "ok" : "bad"}>{a.action === "approved" ? "Approved" : "Rejected"}</Badge><span className="cite">{a.targetId}</span>{a.replaced && <span className="text-ink-3">replaced {a.replaced}</span>}<span className="ml-auto text-ink-2">{a.approver}, {ROLE_LABEL[a.role as Role]}, {fmtDate(a.createdAt)}</span></div><p className="mt-1 text-ink-2">{a.note}</p></li>)}</ol></section>
     </div>
@@ -85,7 +85,7 @@ function Changes({ g, role }: P) {
 const PromptText = ({ body }: { body: string }) => <details><summary className="cursor-pointer underline">Read prompt</summary><pre className="table-scroll-area mt-2 max-w-3xl whitespace-pre-wrap rounded-control bg-subtle p-3 font-mono text-micro text-ink-2">{body}</pre></details>;
 function Draft({ d, role, runs }: { d: { kind: "guide" | "prompt"; id: string; name: string; changeSummary: string; author: string; createdAt: string; pdfPath: string | null; body: string | null }; role: Role; runs: GovernanceData["runs"] }) {
   const [note, setNote] = useState(""), { busy, run } = useAction(), can = ["compliance", "cuo"].includes(role), last = runs.find((r) => r.status === "completed");
-  const act = (action: "approve" | "reject") => void run(action, () => api("/api/governance/approvals", { json: { kind: d.kind, targetId: d.id, action, note } }), action === "approve" ? `${d.name} is now active` : `${d.name} rejected`);
+  const act = (action: "approve" | "reject") => void run(action, () => api<{ startsOn: string | null }>("/api/governance/approvals", { json: { kind: d.kind, targetId: d.id, action, note } }), (r) => (action === "reject" ? `${d.name} rejected` : r.startsOn ? `${d.name} approved. It starts on ${fmtDate(r.startsOn)}` : `${d.name} is now active`));
   return (
     <article className="card p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-card font-semibold">{d.name}</h3><Badge tone="warn">Draft</Badge></div><p className="mt-1 text-ink-2">{d.changeSummary}</p><p className="caption mt-1">By {d.author}, {fmtDate(d.createdAt)}. {last ? `Latest eval of the active version: ${last.passed} of ${last.total} passed.` : "No eval has been run yet."}</p>
       <div className="mt-2 text-ink-2">{d.pdfPath && <a className="underline" href={d.pdfPath} target="_blank" rel="noreferrer">Read the draft guide</a>}{d.body && <PromptText body={d.body} />}</div>

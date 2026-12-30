@@ -100,6 +100,7 @@
 /* Page layouts from DESIGN.md section 6 */
 @utility layout-inbox {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   @media (width >= 80rem) {
     grid-template-columns: 300px minmax(0, 1fr) 340px;
@@ -108,18 +109,21 @@
 }
 @utility layout-workbench {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
   @media (width >= 72rem) { grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); }
 }
 @utility layout-split {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
   @media (width >= 64rem) { grid-template-columns: 300px minmax(0, 1fr); }
 }
 @utility layout-facts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   @media (width >= 40rem) { grid-template-columns: 190px minmax(0, 1fr); }
 }
 @utility pane-sticky {

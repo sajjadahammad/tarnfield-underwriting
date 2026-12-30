@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { settle } from "../src/lib/agents/triage";
 import { GUIDE_V21 as g, GUIDE_V22_DRAFT } from "../src/lib/guide/content";
 import { constructionClass, evaluateRules, requiredAuthority, resolveOutcome, tierForTiv } from "../src/lib/guide/evaluate";
+import { startsLater } from "../src/lib/guide/schedule";
 import type { Extraction } from "../src/lib/types";
 import { claimOf, extraction, fieldOf, locationOf } from "./helpers";
 
@@ -53,4 +54,8 @@ test("the model cannot overrule a rule", () => {
 test("every rule cites a section that exists, inside a 22-page guide", () => {
   assert.equal(g.pageCount, 22);
   for (const f of evaluateRules(extraction(), g)) assert.ok(g.sections.some((s) => s.id === f.sectionId && s.page === f.page && s.page <= 22));
+});
+test("an approved guide waits for its effective date", () => {
+  assert.equal(startsLater("2027-02-01", "2026-12-30"), true);
+  assert.equal(startsLater("2027-02-01", "2027-02-01"), false);
 });

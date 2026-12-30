@@ -107,7 +107,7 @@ export const auditEvents = pgTable("audit_events", {
 }, (t) => [index("audit_events_submission_idx").on(t.submissionId)]);
 
 export const guideVersions = pgTable("guide_versions", {
-  version: text("version").primaryKey(), status: text("status").$type<"draft" | "active" | "retired" | "rejected">().notNull(),
+  version: text("version").primaryKey(), status: text("status").$type<"draft" | "scheduled" | "active" | "retired" | "rejected">().notNull(),
   content: jsonb("content").$type<Guide>().notNull(), changeSummary: text("change_summary").notNull(),
   author: text("author").notNull(), pdfPath: text("pdf_path"), createdAt: createdAt(),
 });
