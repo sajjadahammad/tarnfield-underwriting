@@ -9,5 +9,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Stops `next dev` from writing AGENTS.md to the project root; docs live in docs/.
   agentRules: false,
+  devIndicators: false,
+  allowedDevOrigins: ["127.0.0.1"],
 };
 export default config;

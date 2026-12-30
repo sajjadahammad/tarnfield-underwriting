@@ -20,7 +20,7 @@ export function Mark() {
 export function TopNav({ role, person }: { role: Role; person: string }) {
   const path = usePathname(), active = path.startsWith("/submissions") ? "/queue" : path;
   return (
-    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-canvas/60 px-4 py-3 backdrop-blur-xl sm:px-6">
       <Link href="/inbox" className="flex items-center gap-2.5"><Mark /><span className="display text-title-sm">Tarnfield</span></Link>
       <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto rounded-full border border-white/80 bg-white/60 p-1 backdrop-blur-md lg:order-none lg:w-auto">
         {TABS.map(([href, label]) => {
