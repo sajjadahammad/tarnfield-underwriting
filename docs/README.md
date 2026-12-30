@@ -1,124 +1,179 @@
-# Tarnfield Commercial Insurance — Submission Intake & Underwriting Triage
+# Tarnfield Submission Intake & Underwriting Triage
 
-**Challenge:** Lyzr Client Brief  
-**Client:** Tarnfield Commercial Insurance _(fictional)_  
-**Business:** Property and general liability insurance for mid-sized US businesses, sold through independent brokers  
-**Client Contact:** Dana Whitfield, Head of Underwriting Operations  
-**Presentation Audience:** Chief Underwriting Officer (CUO), Compliance Lead, and 2 Underwriters
+Four AI agents prepare each broker submission. A person makes every decision and approves every email. Each figure links to the page or cell it came from, and each decision is stored in a record that cannot be changed.
 
----
+Tarnfield Commercial Insurance is fictional, and so are all people, brokers, insureds and documents in this repository.
 
-## Brief Summary
+**Other documents:** [Client brief](CLIENT_BRIEF.md) · [Discovery Q&A](DISCOVERY.md) · [Decisions](DECISIONS.md) · [Design](DESIGN.md)
 
-### Current Process
+## Contents
 
-- Brokers email ~**1,200 new submissions/month** to a shared inbox (application form, schedule of locations and values / SOV, claims history / loss runs, and covering note as PDFs and spreadsheets).
-- **9 underwriting assistants** read each submission, key details into the policy system, check it against the appetite guide, and follow up with brokers for missing information.
-- **14 underwriters** decide whether to **Quote**, **Decline**, or **Refer** to higher authority.
-- Average time to first response is **3 working days**, while brokers routinely send the same business to multiple competing insurers.
+- [Run it locally](#run-it-locally)
+- [Assumptions](#assumptions)
+- [A 10-minute tour](#a-10-minute-tour)
+- [How it works](#how-it-works)
+- [Deploy to Vercel](#deploy-to-vercel)
+- [Environment variables](#environment-variables)
+- [Checks](#checks)
+- [Known limits](#known-limits)
 
-### Core Requirements
+## Run it locally
 
-1. **Real AI agents** that prepare each submission for an underwriter's decision.
-2. **Daily-use product** for both underwriting assistants and underwriters, working alongside the existing policy system.
-3. **Human-in-the-loop decisions** — a person makes every decision to quote, decline, or refer.
-4. **Full audit record** for any submission: information used, recommendation, who decided, and why (for regulators and internal audit).
+You need Node 20.9 or later and an API key for Anthropic, OpenAI or Google.
 
----
+```bash
+npm install
+cp .env.example .env.local     # set LLM_PROVIDER and its key
+npm run db:local               # leave running: a local Postgres, nothing to install
+```
 
-## Client Discovery Q&A (Dana Whitfield)
+In a second terminal:
 
-Below are the exact 5 questions asked during client discovery and Dana Whitfield's verbatim answers.
+```bash
+npm run db:migrate && npm run db:seed
+npm run dev                    # http://localhost:3000
+```
 
-### Question 1 — Appetite Guide, Authority Matrix & Routing
+In a third, have the agents read the seven seeded emails:
 
-**Asked:**
+```bash
+npm run agents:process
+```
 
-> Could you walk me through your appetite guide and referral rules—what classes, geographies, insured values, or loss-history red flags make a submission a decline vs. a referral to higher authority, and how are files assigned among the 14 underwriters?
+To use Neon, Supabase or your own Postgres 14+, set `DATABASE_URL` and skip `db:local`. There is also a `docker-compose.yml`.
 
-**Client Answer:**
+**No API key yet?** `LLM_PROVIDER=test-double npm run dev` runs the product with scripted agent replies. It exists for testing: the app shows a banner while it is on, and it refuses to run in production.
 
-> Our guide is a 22-page PDF covering accepted industries, building types and states, and what must be referred; please write your own version for the demo. Underwriters can quote to $10 million total insured value, seniors to $50 million, then the Chief Underwriting Officer. Any guide exception is referred. I don't have loss-history triggers or file assignment details; what would you assume?
+## Assumptions
 
----
+Dana Whitfield left these points open. Each is a proposal to confirm with Tarnfield. The thresholds live in the versioned appetite guide, so changing one goes through approval.
 
-### Question 2 — Bottlenecks & Broker Follow-Up Boundaries
+### Open discovery items
 
-**Asked:**
+| Topic                        | What we assumed                                                                                                                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Loss-history triggers**    | Refer when there are 3 or more claims in 5 years, any single claim above $250,000 incurred, or a 5-year loss ratio above 50%. Decline when an excluded hazard is also present.                                                                                         |
+| **File assignment**          | Authority tier first, then industry specialty, then the shortest open queue. The 14 underwriters are modelled as 9 underwriters and 5 seniors, with the CUO separate.                                                                                                  |
+| **Assistant handoff**        | A complete file whose quotes were all found goes straight to the underwriter. If a value has low confidence or its quote was not found, an assistant must confirm or correct it first. Incomplete files wait for the broker.                                           |
+| **Existing accounts**        | Search the policy system by normalised name, so "Co." equals "Company", and compare state. A match is flagged and never blocks the file.                                                                                                                               |
+| **Competing brokers**        | The first broker received has priority. A later one is flagged, and the advice is to ask for a broker of record letter before releasing terms. Every submission is registered on receipt, so the second broker is caught even if nobody has opened the first file yet. |
+| **Matching broker replies**  | By our reference (`TCI-2026-0003`), then the email reply header, then broker domain plus insured name. The sender's domain must match the file's broker. An ambiguous reply becomes a new file.                                                                        |
+| **Retention**                | 7 years from the decision, stored on each record. No automatic deletion is built. Confirm the period with counsel for each state.                                                                                                                                      |
+| **Override logging**         | Disagreeing with the agents needs a category and a written reason. Every decision needs a reason of at least 15 characters.                                                                                                                                            |
+| **What the regulator needs** | A frozen snapshot of the documents and their hashes, extracted values with sources, guide and prompt versions, model, recommendation, decision, person and reason.                                                                                                     |
 
-> Where do the 9 underwriting assistants lose the most time in the 3-day turnaround, and how should missing-information requests to brokers work—can agents send them automatically, or must an assistant review and send every broker email?
+### How we read the authority rule
 
-**Client Answer:**
+- Up to $10M is an underwriter, up to $50M a senior, and above that the CUO. The limits are inclusive.
+- A guide exception goes one level above the tier its TIV would need. A $8.2M file with frame construction therefore needs a senior.
+- Authority limits **quoting**. Any underwriter may decline, because declining commits no capital.
+- An incomplete file cannot be quoted, but it can be declined or referred.
+- When the schedule and the application disagree on TIV, the schedule total decides authority. A gap above 0.5% is flagged, and one above 10% is referred.
+- Referring a file up because it is over your limit is not an override. Neither is resolving a referral at the right level.
 
-> I don't have a breakdown of the three days, but keying averages an estimated 45 minutes per submission, and large property schedules can take half a day. About four in ten arrive incomplete. Assistants write those broker requests today, and to start with, a person should approve anything sent to a broker. How would you propose handling that?
+### Stand-ins
 
----
+- **Email:** nothing leaves the app. "Approve & Send" writes to a stand-in outbox, and `POST /api/inbox/receive` is where a real mailbox would connect.
+- **Policy system:** a small REST API in this repository. Point `POLICY_SYSTEM_BASE_URL` at the real one; field names will need mapping.
+- **Sign-in:** the role switcher is a demo aid and **not security**. Anyone who can open the app can choose any role. Add single sign-on before using real data.
+- **History:** the seeded guide versions, prompt approvals and staff names are invented.
 
-### Question 3 — Existing Policy System & Intake Edge Cases
+## A 10-minute tour
 
-**Asked:**
+1. **Inbox, as Assistant.** Open Delmar Print Works. The schedule has no years built, so the agent has drafted an email. Edit it, then **Approve & Send**, then **Simulate Broker Reply**. The reply is matched, the agents run again, and the file becomes ready.
+2. **Queue, as Underwriter.** Files we want to write come first, then the nearest start date. The queue shows broker, TIV, authority and fit.
+3. **Workbench.** Open Meridian. Click a source chip to see the PDF passage, or any figure in the 32-location schedule to see its Excel cell. The schedule is $900,000 above the application, and that is flagged.
+4. **Decide.** As Underwriter you cannot quote Meridian at $42.8M. Refer it, switch to Senior UW, and quote.
+5. **Disagree.** As CUO, quote Orrin Cold Storage against the decline. You must choose a category and give a reason.
+6. **Clearance.** Tolland Furniture arrives from two brokers under slightly different names. The second is flagged.
+7. **Audit & Evals, as Compliance.** Pick a random file, download its JSON or print the packet. Run the evals. Approve guide v2.2, which then waits for its own start date.
 
-> On the existing policy system side, does it have an API we can integrate with to create submissions and check for existing accounts, or is it legacy software without one? Also, how do you currently deal with competing brokers submitting the same insured or follow-up emails coming in with missing docs?
+## How it works
 
-**Client Answer:**
+```text
+Broker email ─▶ POST /api/inbox/receive ─▶ match to a file, or open a new one
+                                              │
+      1 Extraction & SOV ─▶ 2 Clearance ─▶ 3 Completeness ─▶ 4 Appetite triage
+                               │                │                    │
+                        policy system API   email draft        recommendation
+                                                │                    │
+                                       assistant approves   underwriter decides
+                                                                     │
+                                                          audit record + policy system
+```
 
-> Yes, the policy system has an API that can create and read records. I can't confirm exactly how it would support checking for existing accounts. I also don't have details on how we handle competing brokers submitting the same insured, or how follow-up emails with missing documents are matched to a file. What would you assume for those?
+**The model interprets; code reads and calculates.**
 
----
+| Agent               | The model does                                                                     | Code does                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Extraction**      | Finds values and quotes. Describes the layout of a schedule: which column is what. | Reads every schedule cell itself, adds the totals, and checks that each quote exists where the model said.         |
+| **Clearance**       | Chooses searches and judges whether similar names are the same insured.            | Repeats an exact-name search, so a weak search cannot miss a duplicate. Registers receipt.                         |
+| **Completeness**    | Writes the broker email.                                                           | Decides what is missing. Checks that the draft asks for every item.                                                |
+| **Appetite triage** | Classifies the industry, spots hazards in free text, and writes the summary.       | Tests states, construction, age, sprinklers, losses and authority. Its result is final; any disagreement is shown. |
 
-### Question 4 — Compliance, Audit Trail & Governance
+Broker documents are treated as untrusted. Prompts tell the agents to ignore instructions inside them, and no agent can send an email or record a decision.
 
-**Asked:**
+Every model step stores `model_id`, `prompt_version`, `appetite_guide_version`, `tool_calls`, `latency_ms` and `token_usage` in `agent_steps`. Click a pipeline step in the app to read it.
 
-> Since your compliance lead will be in our presentation, what are their biggest concerns around using agents here, and what specific details do regulators and internal audit require in the decision record, like retention, traceability, or how overrides are logged?
+**Audit.** Database triggers refuse updates and deletes on `audit_records` and `audit_events`. Each record holds a SHA-256 hash over its snapshot and the previous record's hash, so a later edit can be detected. A database owner can still remove triggers; for stronger proof, also copy records to write-once storage.
 
-**Client Answer:**
+**Change control.** Guides and prompts move from draft to approved by Compliance or the CUO, and the author cannot approve their own change. An approved guide takes over on its effective date. An open file keeps the guide it was triaged with until the agents run again.
 
-> Compliance will ask how the agents are tested, who approves changes and how a decision can be explained. Reviewers pick files at random and ask what information we had and why we decided; today that is free-text notes in the policy system. I don't have specific regulatory, retention or override-logging requirements. What would you assume for those?
+| Path                                           | Contents                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| `src/lib/agents`                               | The four agents, prompts, provider switch and step logging   |
+| `src/lib/guide`                                | Appetite guide text and rules, rule engine, version schedule |
+| `src/lib/parsing`                              | PDF, XLSX and CSV reading, and quote matching                |
+| `src/lib/authority.ts`                         | The authority matrix, shared by the API and the decision bar |
+| `src/lib/{pipeline,intake,decisions,evals}.ts` | Orchestration, email matching, audit records, eval scoring   |
+| `src/app/api`                                  | HTTP API, including the stand-in policy system               |
+| `src/app/globals.css`                          | Every design token. Components use named classes only        |
+| `public/samples`                               | Generated PDFs and spreadsheets, and the 22-page guide       |
 
----
+## Deploy to Vercel
 
-### Question 5 — Underwriter & CUO Priorities, Skepticism & Handoff
+1. Create a Neon or Supabase database. Use its **pooled** connection string.
+2. Import the repository in Vercel. Set `DATABASE_URL`, `LLM_PROVIDER` and that provider's key.
+3. From your machine, with `DATABASE_URL` pointing at the new database, run `npm run db:migrate && npm run db:seed`.
+4. Deploy, then run `APP_URL=https://your-app.vercel.app npm run agents:process`.
 
-**Asked:**
+Agent runs continue after the response is sent and may use up to 300 seconds, so check that your Vercel plan allows that duration. Vercel limits a request body to about 4.5 MB, so uploads are capped at 4 MB.
 
-> What about the two underwriters and the Chief Underwriting Officer in the room? What are they most skeptical about or hoping to see, and what does a good day-to-day handoff look like for an underwriter reviewing a prepared file?
+A public demo has no sign-in, so visitors can spend your model budget. `MAX_AGENT_RUNS_PER_DAY` limits that. Turn on Vercel's deployment protection if the link does not need to be public.
 
-**Client Answer:**
+`npm run db:reset` deletes **all** data in whichever database `DATABASE_URL` names, including audit records.
 
-> I don't have their individual views. Underwriters dropped an extraction tool we trialled last year because they couldn't see where figures came from. They'd also like to see policy start date and broker, and success means time spent on business we want to write. I have no defined handoff; what would you assume?
+## Environment variables
 
----
+| Variable                                                                | Required    | Purpose                                                                                 |
+| ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                          | Yes         | Any Postgres 14+                                                                        |
+| `LLM_PROVIDER`                                                          | Yes         | `anthropic`, `openai` or `google`                                                       |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` | One of them | The key for the chosen provider                                                         |
+| `LLM_MODEL`                                                             | No          | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-argon`                            |
+| `LLM_EFFORT`                                                            | No          | `low`, `medium` (default) or `high`                                                     |
+| `MAX_AGENT_RUNS_PER_DAY`                                                | No          | Default 200, counted over 24 hours. An eval uses 7                                      |
+| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                       | No          | An external policy system, and the key for its API                                      |
+| `INBOX_WEBHOOK_SECRET`                                                  | Recommended | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret` |
+| `DB_POOL_MAX`                                                           | No          | Database connections per instance, default 5                                            |
 
-## Key Constraints & Design Takeaways
+Claude Opus 5.6 requires 30-day data retention at Anthropic. An organisation with zero data retention should set `LLM_MODEL=claude-opus-5-5`.
 
-1. **Authority Matrix (Hard Rule):**
-   - Standard Underwriter: up to **$10M TIV**
-   - Senior Underwriter: **$10M – $50M TIV**
-   - Chief Underwriting Officer (CUO): **> $50M TIV**
-   - **Any appetite guide exception must be referred.**
-2. **Appetite Guide:** Model a realistic version of the 22-page PDF covering accepted/excluded industries, building/construction types, states, and referral criteria.
-3. **Biggest Operational Leverage:**
-   - Keying averages **45 min/submission** (~900 hrs/month across 1,200 submissions); **large property schedules (SOVs) take half a day**.
-   - **40% of submissions arrive incomplete** (~480/month).
-   - **Human approval required** before sending any missing-info email to a broker (agents draft, assistants review/edit/approve & send).
-4. **Policy System Integration:** Stand-in policy system exposes a **create + read API** that the product integrates with directly.
-5. **Source Provenance (Critical for Underwriter Adoption):** Last year's extraction tool was abandoned because underwriters couldn't verify where numbers came from. Every extracted value must link back to its exact source document, page/sheet/row, and snippet.
-6. **Underwriter Queue UX & Success Metric:** Prominently display **Policy Start Date** and **Broker**. Optimize the workflow so underwriters spend time on **business Tarnfield wants to write**.
-7. **Compliance Readiness (3 Mandatory Answers):**
-   - **How agents are tested** (eval/regression suite).
-   - **Who approves changes** (versioned appetite guide/prompt governance with approver sign-off).
-   - **How decisions are explained** (random-audit inspector showing point-in-time docs, extracted info, guide version, recommendation, human decision, and rationale).
+## Checks
 
----
+```bash
+npm test               # authority, guide rules, citations, schedules, completeness
+npm run typecheck
+npm run lint:ui        # fails on arbitrary Tailwind values
+npm run build
+npm run samples        # regenerates every sample file, byte for byte
+```
 
-## Open Areas Requiring Explicit Assumptions
+**Agent evals** run from _Audit & Evals_. They put seven submissions with known answers through the same agent code as production, with 15 checks each: fields, TIV, claims, sources, missing items, clearance, recommendation, authority and guide citations.
 
-Dana left the following items open for us to define and document in our final implementation README:
+## Known limits
 
-- Loss-history referral/decline triggers
-- File assignment / load-balancing logic across the 14 underwriters
-- Assistant-to-underwriter handoff workflow
-- Existing-account / broker clearance & competing-broker duplicate detection via the policy system read API
-- Matching broker follow-up emails (with missing docs) back to open submission files
-- Regulatory retention policy and structured override-logging rules
+- **Spreadsheet parser:** `xlsx` 0.18.5 is the last version on npm and has two published advisories: [prototype pollution](https://github.com/advisories/GHSA-4r6h-8v6p-xvw6) and [slow regular expressions](https://github.com/advisories/GHSA-5pgg-2g8v-p4x9). Both concern reading hostile files, which is what an inbox does. File size, sheets, rows and columns are capped, which reduces the second. Before real use, install 0.20.3 or later from SheetJS's own registry.
+- **Scanned PDFs:** there is no OCR. A page without readable text is reported to the agent as unreadable.
+- **Evals:** seven cases catch regressions. They do not measure accuracy on real broker files; add a set of past Tarnfield submissions first.
+- **Files** are stored in Postgres. At 1,200 submissions a month, move them to object storage.

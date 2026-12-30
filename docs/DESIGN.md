@@ -85,10 +85,12 @@ Load via `next/font/google` in Next.js:
 
 ## 4. Radii, Spacing & Elevation
 
-- **Outer Glass Shell Panels:** `rounded-[24px]` (`24px`), `p-4` or `p-5`, `bg-white/75 backdrop-blur-xl border border-white/85 shadow-[0_10px_30px_rgba(15,23,42,0.05)]`
-- **Inner Solid Cards & Bento Tiles:** `rounded-[18px]` (`18px`), `p-4` or `p-5`, `bg-white border border-slate-900/[0.07] shadow-[0_2px_10px_rgba(15,23,42,0.03)]`
-- **List Items / Nested Rows / Composer:** `rounded-[14px]` (`14px`)
-- **Buttons, Nav Tabs, Status Badges:** `rounded-full` (pills) or `rounded-[12px]` (tactile soft rectangles)
+Every custom value is a named token in `src/app/globals.css`. Components use those names and Tailwind's own utilities, never bracket values. `npm run lint:ui` enforces this.
+
+- **Outer Glass Shell Panels:** `glass` (`rounded-panel` 24px, `shadow-panel`), `p-4` or `p-5`
+- **Inner Solid Cards & Bento Tiles:** `card` (`rounded-card` 18px, `shadow-card`), `p-4` or `p-5`
+- **List Items / Nested Rows / Composer:** `rounded-item` (`14px`)
+- **Buttons, Nav Tabs, Status Badges:** `rounded-full` (pills) or `rounded-control` (`12px`) (tactile soft rectangles)
 - **Spacing Rhythm:** Base `4px` scale. Generous outer breathing room (`16px` gap between major glass columns) paired with tight, scannable density inside data tables (`py-2.5 px-3`).
 
 ---
@@ -102,16 +104,16 @@ Load via `next/font/google` in Next.js:
 - **Center:** Frosted pill container (`bg-white/60 backdrop-blur-md p-1 rounded-full border border-white/80`) housing main views: `Inbox` · `Queue` · `Policy System` · `Audit & Evals`. Active tab uses crisp solid `#111318` (obsidian) or elevated `#FFFFFF` pill with soft shadow.
 - **Right:**
   - Compact **Role Switcher Pill** (`Assistant` · `Underwriter` · `Senior UW` · `CUO` · `Compliance`)
-  - Primary **Obsidian CTA Pill**: `+ New Submission` (`bg-[#111318] text-white rounded-full px-4 py-2 text-xs font-medium`)
+  - Primary **Obsidian CTA Pill**: `+ New Submission` (`bg-ink text-white rounded-full px-4 py-2 text-xs font-medium`)
 
 ### B. Signature Obsidian Buttons with Status Dot _(Home Vision)_
 
-- **Primary Action:** `bg-[#141518] hover:bg-[#23262C] text-white rounded-[12px] px-4 py-2.5 text-[13px] font-medium shadow-sm inline-flex items-center gap-2` with a subtle `5px` leading dot (`• Quote`, `• Approve & Send`, `• Sync to Policy System`).
-- **Secondary Action:** `bg-white hover:bg-slate-50 text-[#111318] border border-slate-900/10 rounded-[12px] px-4 py-2.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)]`.
+- **Primary Action:** `bg-ink hover:bg-ink-soft text-white rounded-control px-4 py-2.5 text-ui font-medium shadow-sm inline-flex items-center gap-2` with a subtle `5px` leading dot (`• Quote`, `• Approve & Send`, `• Sync to Policy System`).
+- **Secondary Action:** `bg-white hover:bg-slate-50 text-ink border border-line-strong rounded-control px-4 py-2.5 text-ui font-medium shadow-control`.
 
 ### C. Bento KPI Cards _(Cognify + Nixtio)_
 
-- Crisp white `rounded-[20px]` tiles used in the Queue overview strip and Compliance/CUO summary:
+- Crisp white `rounded-card` tiles used in the Queue overview strip and Compliance/CUO summary:
   - Top row: Soft circular tinted icon badge (`36px`) + metric title on left, subtle circular `↗` drill-down button (`32px`) on right.
   - Middle: Oversized `tabular-nums` value (`$18.4M`, `42%`, `4.2 hrs`) paired with compact warm-amber or sage delta pill (`↓ 78% vs 3d avg`).
   - Bottom: Subtle context label or mini striped progress bar.
@@ -129,9 +131,9 @@ Load via `next/font/google` in Next.js:
 
 ### F. Broker Email Thread & Composer _(Nixtio)_
 
-- Incoming broker emails appear in crisp white rounded cards (`rounded-[16px]`) with attachment chips (`PDF`, `XLSX`).
+- Incoming broker emails appear in crisp white rounded cards (`rounded-2xl`) with attachment chips (`PDF`, `XLSX`).
 - Agent-drafted missing-info emails appear with a warm amber `Pending Assistant Approval` pill, editable body, and obsidian `• Approve & Send` action.
-- Sent messages render in Nixtio's crisp **obsidian dark message bubble** (`bg-[#111318] text-white rounded-[16px]`) aligned right, followed by a subtle secondary button `Simulate Broker Reply` on incomplete files.
+- Sent messages render in Nixtio's crisp **obsidian dark message bubble** (`bg-ink text-white rounded-2xl`) aligned right, followed by a subtle secondary button `Simulate Broker Reply` on incomplete files.
 
 ### G. Sticky Human Decision Bar
 
