@@ -1,0 +1,59 @@
+"use client";
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { useState } from "react";
+import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
+import { ROLE_LABEL, type Role } from "@/lib/types";
+import { Button } from "./ui/button";
+import { Field, Input } from "./ui/fields";
+import { Sheet } from "./ui/sheet";
+
+const ITEM = "flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-ui outline-none data-highlighted:bg-subtle";
+export function UserMenu({ user }: { user: { name: string; email: string; role: Role } }) {
+  const [open, setOpen] = useState(false);
+  async function signOut() {
+    const r = await authClient.signOut().catch(() => null);
+    if (!r || r.error) return void toast.error("You are still signed in. Try again.");
+    window.location.assign("/login");
+  }
+  return (
+    <>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger className="flex items-center gap-2 rounded-full border border-white/80 bg-white/70 py-1.5 pl-3.5 pr-3 text-ui font-medium hover:bg-white">
+          {user.name}<span className="hidden text-ink-3 sm:inline">{ROLE_LABEL[user.role]}</span><ChevronDown aria-hidden className="size-3.5 text-ink-3" />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-64 rounded-card border border-line bg-white p-1.5 shadow-lg">
+            <p className="px-3 pb-2 pt-2"><span className="block font-semibold">{ROLE_LABEL[user.role]}</span><span className="caption break-all">{user.email}</span></p>
+            <DropdownMenu.Item onSelect={() => setOpen(true)} className={ITEM}><KeyRound aria-hidden className="size-4" />Change password</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => void signOut()} className={ITEM}><LogOut aria-hidden className="size-4" />Sign out</DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <Sheet open={open} onOpenChange={setOpen} title="Change password" description="This signs you out on your other devices."><PasswordForm done={() => setOpen(false)} /></Sheet>
+    </>
+  );
+}
+function PasswordForm({ done }: { done: () => void }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget), newPassword = String(f.get("new"));
+    if (newPassword !== f.get("again")) return setError("The new passwords do not match.");
+    setBusy(true); setError("");
+    const r = await authClient.changePassword({ currentPassword: String(f.get("current")), newPassword, revokeOtherSessions: true }).catch(() => null);
+    setBusy(false);
+    if (!r || r.error) return setError(r?.error?.status === 429 ? "Too many attempts. Wait a minute, then try again." : (r?.error?.message ?? "The password was not changed. Try again."));
+    toast.success("Password changed"); done();
+  }
+  return (
+    <form method="post" onSubmit={submit} className="space-y-4">
+      <Field label="Current password"><Input name="current" type="password" autoComplete="current-password" required /></Field>
+      <Field label="New password" hint="At least 12 characters."><Input name="new" type="password" autoComplete="new-password" minLength={12} required /></Field>
+      <Field label="New password again"><Input name="again" type="password" autoComplete="new-password" minLength={12} required /></Field>
+      {error && <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-bad">{error}</p>}
+      <Button type="submit" variant="primary" dot disabled={busy}>Save password</Button>
+    </form>
+  );
+}

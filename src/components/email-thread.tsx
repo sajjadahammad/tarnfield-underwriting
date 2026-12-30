@@ -37,7 +37,7 @@ function Composer({ d, email, role }: { d: Detail; email: Detail["emails"][numbe
         <Field label="Message"><Textarea rows={13} value={body} onChange={(e) => setBody(e.target.value)} readOnly={!can} /></Field>
       </div>
       <footer className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="caption">{can ? "Written by the agent. It is sent only when you approve it." : "Only an assistant can approve this. Switch role to continue."}</p>
+        <p className="caption">{can ? "Written by the agent. It is sent only when you approve it." : "Only an assistant can approve and send this."}</p>
         <Button variant="primary" dot disabled={!can || !!busy || d.status === "processing"} onClick={() => void run("approve", () => api(`/api/submissions/${d.id}/broker-email/approve`, { json: { emailId: email.id, subject, body } }), "Email approved and sent")}>Approve &amp; Send</Button>
       </footer>
     </article>

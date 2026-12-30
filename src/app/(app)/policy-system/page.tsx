@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { HttpPolicyClient, type PolicyAccount, type PolicySubmission } from "@/lib/policy/client";
 import { moneyShort } from "@/lib/types";
+import { pageUser } from "@/lib/server-utils";
 import { fmtDate } from "@/lib/utils";
 export const metadata: Metadata = { title: "Policy System" };
 
 const TONE: Record<string, Tone> = { registered: "mute", verified: "ok", quoted: "dark", declined: "dark", referred: "tier", Active: "ok", Lapsed: "warn", Cancelled: "bad" };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export default async function Page() {
+  await pageUser("/policy-system");
   let accounts: PolicyAccount[] = [], subs: PolicySubmission[] = [], error = false;
   // Read through the API, exactly as the agents do.
   try { const c = new HttpPolicyClient(); [accounts, subs] = await Promise.all([c.searchAccounts({ name: "" }), c.searchSubmissions({ name: "" })]); } catch (e) { console.error(e); error = true; }

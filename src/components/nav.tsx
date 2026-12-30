@@ -1,23 +1,23 @@
 "use client";
-import { Check, ChevronDown, Plus, Upload, X } from "lucide-react";
+import { Plus, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { DropdownMenu } from "radix-ui";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, useAction } from "@/lib/client";
-import { ROLE_LABEL, ROLES, type Role } from "@/lib/types";
+import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Field, Input, Textarea } from "./ui/fields";
 import { Sheet } from "./ui/sheet";
+import { UserMenu } from "./user-menu";
 
 const TABS = [["/inbox", "Inbox"], ["/queue", "Queue"], ["/policy-system", "Policy System"], ["/governance", "Audit & Evals"]] as const;
 
 export function Mark() {
   return <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-ink text-white"><svg viewBox="0 0 28 28" className="size-7"><path d="M7 9h14M14 9v11M9.5 20h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>;
 }
-export function TopNav({ role, person }: { role: Role; person: string }) {
+export function TopNav({ user }: { user: { name: string; email: string; role: Role } }) {
   const path = usePathname(), active = path.startsWith("/submissions") ? "/queue" : path;
   return (
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-canvas/60 px-4 py-3 backdrop-blur-xl sm:px-6">
@@ -28,26 +28,8 @@ export function TopNav({ role, person }: { role: Role; person: string }) {
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-ui font-medium transition-colors", on ? "bg-ink text-white" : "text-ink-2 hover:bg-white")}>{label}</Link>;
         })}
       </nav>
-      <div className="flex items-center gap-2"><RoleSwitcher role={role} person={person} /><NewSubmission /></div>
+      <div className="flex items-center gap-2"><UserMenu user={user} /><NewSubmission /></div>
     </header>
-  );
-}
-function RoleSwitcher({ role, person }: { role: Role; person: string }) {
-  const { run, busy } = useAction();
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger disabled={!!busy} className="flex items-center gap-2 rounded-full border border-white/80 bg-white/70 py-1.5 pl-3.5 pr-3 text-ui font-medium hover:bg-white">
-        <span className="sr-only">Acting as </span>{ROLE_LABEL[role]}<ChevronDown className="size-3.5 text-ink-3" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-60 rounded-card border border-line bg-white p-1.5 shadow-lg">
-          <p className="caption px-3 pb-1.5 pt-2">Acting as {person}</p>
-          {ROLES.map((r) => (
-            <DropdownMenu.Item key={r} onSelect={() => void run("role", () => api("/api/role", { json: { role: r } }), `You are now acting as ${ROLE_LABEL[r]}`)} className="flex cursor-pointer items-center justify-between rounded-control px-3 py-2 text-ui outline-none data-highlighted:bg-subtle">{ROLE_LABEL[r]}{r === role && <Check className="size-4" />}</DropdownMenu.Item>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
   );
 }
 function NewSubmission() {
