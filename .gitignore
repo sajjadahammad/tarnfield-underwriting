@@ -1,10 +1,47 @@
-node_modules
-.next
-.env
-.env.local
-.env*.local
-.local-pg
-*.tsbuildinfo
+# Dependencies
+node_modules/
+.pnp.*
+.yarn/
+.pnpm-store/
+
+# Next.js and build output
+.next/
+out/
+build/
+dist/
 next-env.d.ts
-.vercel
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local database
+.local-pg/
+
+# Deployment
+.vercel/
+
+# Tests and tools
+coverage/
+playwright-report/
+test-results/
+.cache/
+.eslintcache
+
+# Logs
+logs/
+*.log
+
+# Editors and operating systems
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Claude Code personal settings
+.claude/settings.local.json

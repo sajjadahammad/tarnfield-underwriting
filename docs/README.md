@@ -1,7 +1,7 @@
 # Tarnfield Commercial Insurance — Submission Intake & Underwriting Triage
 
 **Challenge:** Lyzr Client Brief  
-**Client:** Tarnfield Commercial Insurance *(fictional)*  
+**Client:** Tarnfield Commercial Insurance _(fictional)_  
 **Business:** Property and general liability insurance for mid-sized US businesses, sold through independent brokers  
 **Client Contact:** Dana Whitfield, Head of Underwriting Operations  
 **Presentation Audience:** Chief Underwriting Officer (CUO), Compliance Lead, and 2 Underwriters
@@ -11,12 +11,14 @@
 ## Brief Summary
 
 ### Current Process
+
 - Brokers email ~**1,200 new submissions/month** to a shared inbox (application form, schedule of locations and values / SOV, claims history / loss runs, and covering note as PDFs and spreadsheets).
 - **9 underwriting assistants** read each submission, key details into the policy system, check it against the appetite guide, and follow up with brokers for missing information.
 - **14 underwriters** decide whether to **Quote**, **Decline**, or **Refer** to higher authority.
 - Average time to first response is **3 working days**, while brokers routinely send the same business to multiple competing insurers.
 
 ### Core Requirements
+
 1. **Real AI agents** that prepare each submission for an underwriter's decision.
 2. **Daily-use product** for both underwriting assistants and underwriters, working alongside the existing policy system.
 3. **Human-in-the-loop decisions** — a person makes every decision to quote, decline, or refer.
@@ -29,46 +31,61 @@
 Below are the exact 5 questions asked during client discovery and Dana Whitfield's verbatim answers.
 
 ### Question 1 — Appetite Guide, Authority Matrix & Routing
+
 **Asked:**
+
 > Could you walk me through your appetite guide and referral rules—what classes, geographies, insured values, or loss-history red flags make a submission a decline vs. a referral to higher authority, and how are files assigned among the 14 underwriters?
 
 **Client Answer:**
+
 > Our guide is a 22-page PDF covering accepted industries, building types and states, and what must be referred; please write your own version for the demo. Underwriters can quote to $10 million total insured value, seniors to $50 million, then the Chief Underwriting Officer. Any guide exception is referred. I don't have loss-history triggers or file assignment details; what would you assume?
 
 ---
 
 ### Question 2 — Bottlenecks & Broker Follow-Up Boundaries
+
 **Asked:**
+
 > Where do the 9 underwriting assistants lose the most time in the 3-day turnaround, and how should missing-information requests to brokers work—can agents send them automatically, or must an assistant review and send every broker email?
 
 **Client Answer:**
+
 > I don't have a breakdown of the three days, but keying averages an estimated 45 minutes per submission, and large property schedules can take half a day. About four in ten arrive incomplete. Assistants write those broker requests today, and to start with, a person should approve anything sent to a broker. How would you propose handling that?
 
 ---
 
 ### Question 3 — Existing Policy System & Intake Edge Cases
+
 **Asked:**
+
 > On the existing policy system side, does it have an API we can integrate with to create submissions and check for existing accounts, or is it legacy software without one? Also, how do you currently deal with competing brokers submitting the same insured or follow-up emails coming in with missing docs?
 
 **Client Answer:**
+
 > Yes, the policy system has an API that can create and read records. I can't confirm exactly how it would support checking for existing accounts. I also don't have details on how we handle competing brokers submitting the same insured, or how follow-up emails with missing documents are matched to a file. What would you assume for those?
 
 ---
 
 ### Question 4 — Compliance, Audit Trail & Governance
+
 **Asked:**
+
 > Since your compliance lead will be in our presentation, what are their biggest concerns around using agents here, and what specific details do regulators and internal audit require in the decision record, like retention, traceability, or how overrides are logged?
 
 **Client Answer:**
+
 > Compliance will ask how the agents are tested, who approves changes and how a decision can be explained. Reviewers pick files at random and ask what information we had and why we decided; today that is free-text notes in the policy system. I don't have specific regulatory, retention or override-logging requirements. What would you assume for those?
 
 ---
 
 ### Question 5 — Underwriter & CUO Priorities, Skepticism & Handoff
+
 **Asked:**
+
 > What about the two underwriters and the Chief Underwriting Officer in the room? What are they most skeptical about or hoping to see, and what does a good day-to-day handoff look like for an underwriter reviewing a prepared file?
 
 **Client Answer:**
+
 > I don't have their individual views. Underwriters dropped an extraction tool we trialled last year because they couldn't see where figures came from. They'd also like to see policy start date and broker, and success means time spent on business we want to write. I have no defined handoff; what would you assume?
 
 ---
@@ -98,6 +115,7 @@ Below are the exact 5 questions asked during client discovery and Dana Whitfield
 ## Open Areas Requiring Explicit Assumptions
 
 Dana left the following items open for us to define and document in our final implementation README:
+
 - Loss-history referral/decline triggers
 - File assignment / load-balancing logic across the 14 underwriters
 - Assistant-to-underwriter handoff workflow

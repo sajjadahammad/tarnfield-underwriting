@@ -7,5 +7,7 @@ const config: NextConfig = {
     "/api/**": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", "./node_modules/pdfjs-dist/standard_fonts/**"],
   },
   poweredByHeader: false,
+  // Stops `next dev` from writing AGENTS.md to the project root; docs live in docs/.
+  agentRules: false,
 };
 export default config;
