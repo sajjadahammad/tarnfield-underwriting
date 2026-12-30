@@ -1,0 +1,57 @@
+import type { LanguageModel } from "ai";
+
+export type ProviderName = "anthropic" | "openai" | "google" | "test-double";
+type Effort = "low" | "medium" | "high";
+
+const DEFAULT_MODEL: Record<ProviderName, string> = {
+  anthropic: "claude-opus-5-6",
+  openai: "gpt-6-astra",
+  google: "gemini-4-argon",
+  "test-double": "test-double",
+};
+const KEY_VAR: Record<ProviderName, string | null> = {
+  anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GOOGLE_GENERATIVE_AI_API_KEY", "test-double": null,
+};
+
+export type ProviderStatus = { provider: ProviderName; modelId: string; ready: boolean; problem: string | null };
+
+export function providerStatus(): ProviderStatus {
+  const raw = (process.env.LLM_PROVIDER || "anthropic").toLowerCase();
+  if (!(raw in DEFAULT_MODEL)) return { provider: "anthropic", modelId: "none", ready: false, problem: `LLM_PROVIDER "${raw}" is not supported. Use anthropic, openai or google.` };
+  const provider = raw as ProviderName;
+  const modelId = process.env.LLM_MODEL || DEFAULT_MODEL[provider];
+  if (provider === "test-double" && process.env.NODE_ENV === "production")
+    return { provider, modelId, ready: false, problem: "The test double cannot run in production. Set LLM_PROVIDER to a real provider." };
+  const key = KEY_VAR[provider];
+  if (key && !process.env[key]) return { provider, modelId, ready: false, problem: `${key} is not set, so the agents cannot run.` };
+  return { provider, modelId, ready: true, problem: null };
+}
+
+export class ProviderNotReady extends Error {}
+
+/** The only place in the codebase that knows which vendor is in use. */
+export async function getModel(): Promise<{ model: LanguageModel; modelId: string; providerOptions: NonNullable<Parameters<typeof import("ai").generateText>[0]["providerOptions"]> }> {
+  const s = providerStatus();
+  if (!s.ready) throw new ProviderNotReady(s.problem ?? "No LLM provider is configured.");
+  const effort = (["low", "medium", "high"].includes(process.env.LLM_EFFORT ?? "") ? process.env.LLM_EFFORT : "medium") as Effort;
+  const modelId = `${s.provider}/${s.modelId}`;
+  switch (s.provider) {
+    case "anthropic": {
+      const { anthropic } = await import("@ai-sdk/anthropic");
+      // Fallbacks: if a safety classifier stops a turn, the API retries it on a recommended model.
+      return { model: anthropic(s.modelId), modelId, providerOptions: { anthropic: { effort, fallbacks: "default" } } };
+    }
+    case "openai": {
+      const { openai } = await import("@ai-sdk/openai");
+      return { model: openai(s.modelId), modelId, providerOptions: { openai: { reasoningEffort: effort } } };
+    }
+    case "google": {
+      const { google } = await import("@ai-sdk/google");
+      return { model: google(s.modelId), modelId, providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } } };
+    }
+    case "test-double": {
+      const { testDouble } = await import("./test-double");
+      return { model: testDouble(), modelId, providerOptions: {} };
+    }
+  }
+}
