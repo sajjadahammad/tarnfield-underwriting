@@ -2,24 +2,22 @@ import { after } from "next/server";
 import { z } from "zod";
 import { receiveEmail, type InboundEmail } from "@/lib/intake";
 import { assertCapacity, executeRun, startRun } from "@/lib/pipeline";
-import { handler, HttpError } from "@/lib/server-utils";
+import { handler, HttpError, requireSession, sameSecret } from "@/lib/server-utils";
 
 export const maxDuration = 300;
 const text = z.object({ from: z.email(), subject: z.string().trim().min(1).max(300), body: z.string().max(20_000).default(""), messageId: z.string().max(300).optional(), inReplyTo: z.string().max(300).optional() });
 const json = text.extend({ attachments: z.array(z.object({ filename: z.string().min(1).max(200), contentBase64: z.base64() })).max(10).default([]) });
 
-function checkCaller(req: Request) {
+/** A mail provider sends the shared secret. Anyone else must be signed in. */
+async function checkCaller(req: Request) {
   const secret = process.env.INBOX_WEBHOOK_SECRET;
-  if (!secret || req.headers.get("x-webhook-secret") === secret) return;
-  const origin = req.headers.get("origin");
-  // The app's own upload drawer is same-origin; anything else needs the secret.
-  if (!origin || new URL(origin).host !== req.headers.get("host")) throw new HttpError(401, "A valid x-webhook-secret header is required.");
+  if (!secret || !sameSecret(req.headers.get("x-webhook-secret"), secret)) await requireSession(req);
 }
 const parse = <T,>(s: z.ZodType<T>, v: unknown): T => { const r = s.safeParse(v); if (!r.success) throw new HttpError(422, z.prettifyError(r.error)); return r.data; };
 
 /** Accepts JSON (mail providers) or multipart form data (the upload drawer). */
 export const POST = handler(async (req: Request) => {
-  checkCaller(req);
+  await checkCaller(req);
   let email: InboundEmail;
   if (req.headers.get("content-type")?.includes("multipart/form-data")) {
     const form = await req.formData();
@@ -39,4 +37,4 @@ export const POST = handler(async (req: Request) => {
     after(() => executeRun(runId, r.submissionId));
   } catch (e) { if (!(e instanceof HttpError)) throw e; problem = e.message; }
   return Response.json({ data: { ...r, processing: !problem, problem } }, { status: 202 });
-});
+}, { open: true });

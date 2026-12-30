@@ -5,7 +5,7 @@ import { getSubmission, handler, HttpError, logEvent, requireRole } from "@/lib/
 
 const input = z.object({ emailId: z.uuid(), subject: z.string().trim().min(3).max(300), body: z.string().trim().min(20).max(10_000) });
 export const POST = handler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
-  const u = await requireRole(["assistant"], "send broker emails. Switch to Assistant");
+  const u = await requireRole(["assistant"], "send broker emails");
   const s = await getSubmission((await params).id);
   const b = input.safeParse(await req.json().catch(() => null));
   if (!b.success) throw new HttpError(422, z.prettifyError(b.error));

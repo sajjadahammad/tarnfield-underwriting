@@ -1,36 +1,56 @@
-import { createHash } from "node:crypto";
-import { cookies } from "next/headers";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
-import { PERSONA } from "@/lib/samples/definitions";
-import { ROLES, type Role } from "@/lib/types";
+import { auth } from "@/lib/auth";
+import type { Role } from "@/lib/types";
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 
-/** Wraps a route handler so that known problems become clean JSON errors. */
-export function handler<A extends unknown[]>(fn: (...a: A) => Promise<Response>) {
-  return async (...a: A): Promise<Response> => {
-    try { return await fn(...a); } catch (e) {
+type Handler<A extends unknown[]> = (req: Request, ...rest: A) => Promise<Response>;
+/** Wraps a route handler: callers must be signed in, and known problems become clean JSON errors. `open` routes check the caller themselves. */
+export function handler<A extends unknown[]>(fn: Handler<A>, o: { open?: boolean } = {}): Handler<A> {
+  return async (req, ...rest) => {
+    try {
+      if (!o.open) await requireSession(req);
+      return await fn(req, ...rest);
+    } catch (e) {
       if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
       console.error(e);
       return Response.json({ error: "Something went wrong on the server. Try again." }, { status: 500 });
     }
   };
 }
-export const ROLE_COOKIE = "tarnfield_role";
-export async function currentRole(): Promise<Role> {
-  const v = (await cookies()).get(ROLE_COOKIE)?.value as Role | undefined;
-  return v && ROLES.includes(v) ? v : "assistant";
+export type SessionUser = { id: string; name: string; email: string; role: Role };
+/** The signed-in person, or null. Read from the database each time, so a disabled account stops working at once. */
+export const sessionUser = cache(async (): Promise<SessionUser | null> => {
+  const s = await auth().api.getSession({ headers: await headers() });
+  if (!s) return null;
+  const [u] = await db.select().from(t.users).where(eq(t.users.id, s.user.id));
+  return u?.active ? { id: u.id, name: u.name, email: s.user.email, role: u.role } : null;
+});
+export async function currentUser(): Promise<SessionUser> {
+  const u = await sessionUser();
+  if (!u) throw new HttpError(401, "Sign in to continue.");
+  return u;
 }
-export async function currentUser(): Promise<{ id: string; name: string; role: Role }> {
-  const role = await currentRole();
-  const [u] = await db.select().from(t.users).where(eq(t.users.id, PERSONA[role]));
-  if (!u) throw new HttpError(503, "The database has no users yet. Run `npm run db:setup`.");
-  return { id: u.id, name: u.name, role: u.role };
+/** For API routes. A browser request that changes something must also come from this site. */
+export async function requireSession(req: Request) {
+  const origin = req.headers.get("origin");
+  if (!["GET", "HEAD"].includes(req.method) && origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) throw new HttpError(403, "This request came from another site.");
+  return currentUser();
 }
+/** For pages. Sends anyone who is not signed in to the sign-in page, and back afterwards. */
+export async function pageUser(from: string): Promise<SessionUser> {
+  return (await sessionUser()) ?? redirect(`/login?next=${encodeURIComponent(from)}`);
+}
+/** Compares secrets without revealing how much of one matched. */
+export const sameSecret = (a: string | null, b: string) => timingSafeEqual(Buffer.from(sha256(a ?? "")), Buffer.from(sha256(b)));
 export async function requireRole(allowed: Role[], action: string) {
   const u = await currentUser();
-  if (!allowed.includes(u.role)) throw new HttpError(403, `Your current role cannot ${action}.`);
+  if (!allowed.includes(u.role)) throw new HttpError(403, `Your role cannot ${action}.`);
   return u;
 }
 export const isUuid = (s: string) => /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);

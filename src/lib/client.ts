@@ -6,6 +6,8 @@ import { toast } from "sonner";
 export async function api<T = unknown>(url: string, init: { method?: string; json?: unknown; form?: FormData } = {}): Promise<T> {
   const res = await fetch(url, { method: init.method ?? "POST", ...(init.form ? { body: init.form } : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.json ?? {}) }) });
   const j = await res.json().catch(() => ({}));
+  // The session ended while the page was open.
+  if (res.status === 401) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   if (!res.ok) throw new Error(j.error ?? (res.status === 413 ? "The files are too large to upload. Keep the total under 4 MB." : `Request failed (${res.status})`));
   return j.data as T;
 }

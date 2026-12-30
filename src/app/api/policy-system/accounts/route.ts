@@ -10,4 +10,4 @@ export const GET = handler(async (req: Request) => {
   const a = t.policyAccounts;
   const rows = await db.select().from(a).where(and(name ? or(like(a.normalizedName, `%${name}%`), sql`${name} like '%' || ${a.normalizedName} || '%'`) : undefined, state ? eq(a.state, state.toUpperCase()) : undefined)).orderBy(a.id).limit(100);
   return Response.json({ data: rows.map(({ normalizedName: _n, createdAt: _c, ...r }) => r) });
-});
+}, { open: true });

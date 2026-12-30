@@ -19,7 +19,8 @@
     "samples": "tsx scripts/generate-samples.ts",
     "agents:process": "tsx scripts/process-inbox.ts",
     "lint:ui": "tsx scripts/lint-ui.ts",
-    "format:docs": "prettier --write 'docs/*.md' --prose-wrap preserve"
+    "format:docs": "prettier --write 'docs/*.md' --prose-wrap preserve",
+    "accounts": "tsx scripts/accounts.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -44,6 +45,7 @@
     "@ai-sdk/openai": "^4.0.145",
     "@tanstack/react-table": "^9.3.8",
     "ai": "^7.1.23",
+    "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",

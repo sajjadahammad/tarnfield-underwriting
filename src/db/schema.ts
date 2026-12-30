@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigserial, boolean, customType, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, customType, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Clearance, Completeness, Decision, Extraction, Role, SubmissionStatus, Tier, Triage } from "@/lib/types";
 import type { ParsedDoc } from "@/lib/parsing/types";
 import type { Guide } from "@/lib/guide/types";
@@ -11,7 +11,24 @@ const createdAt = () => at("created_at").notNull().defaultNow();
 export const users = pgTable("users", {
   id: text("id").primaryKey(), name: text("name").notNull(), role: text("role").$type<Role>().notNull(),
   specialties: jsonb("specialties").$type<string[]>().notNull().default([]),
+  email: text("email").unique(), emailVerified: boolean("email_verified").notNull().default(false), image: text("image"),
+  active: boolean("active").notNull().default(true), createdAt: createdAt(), updatedAt: at("updated_at").notNull().defaultNow(),
 });
+
+/** Better Auth's own tables. Property names must match its model fields. */
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(), token: text("token").notNull().unique(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: at("expires_at").notNull(), ipAddress: text("ip_address"), userAgent: text("user_agent"), createdAt: createdAt(), updatedAt: at("updated_at").notNull().defaultNow(),
+}, (t) => [index("sessions_user_idx").on(t.userId)]);
+export const accounts = pgTable("accounts", {
+  id: text("id").primaryKey(), accountId: text("account_id").notNull(), providerId: text("provider_id").notNull(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"), refreshToken: text("refresh_token"), idToken: text("id_token"), accessTokenExpiresAt: at("access_token_expires_at"), refreshTokenExpiresAt: at("refresh_token_expires_at"),
+  scope: text("scope"), password: text("password"), createdAt: createdAt(), updatedAt: at("updated_at").notNull().defaultNow(),
+}, (t) => [uniqueIndex("accounts_provider_user_idx").on(t.providerId, t.userId)]);
+export const verifications = pgTable("verifications", {
+  id: text("id").primaryKey(), identifier: text("identifier").notNull(), value: text("value").notNull(), expiresAt: at("expires_at").notNull(), createdAt: createdAt(), updatedAt: at("updated_at").notNull().defaultNow(),
+});
+export const rateLimits = pgTable("rate_limits", { id: text("id").primaryKey(), key: text("key").notNull().unique(), count: integer("count").notNull(), lastRequest: bigint("last_request", { mode: "number" }).notNull() });
 
 export const submissions = pgTable("submissions", {
   id: uuid("id").primaryKey().defaultRandom(),

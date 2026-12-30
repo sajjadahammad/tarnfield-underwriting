@@ -11,8 +11,9 @@ import { db, t } from "../src/db";
 import { PROMPT_SEEDS } from "../src/lib/agents/prompts";
 import { GUIDE_V20, GUIDE_V21, GUIDE_V22_DRAFT } from "../src/lib/guide/content";
 import { receiveEmail } from "../src/lib/intake";
+import { newPassword, setPassword } from "../src/lib/credentials";
 import { normalizeName } from "../src/lib/policy/normalize";
-import { SAMPLES, SEED_ACCOUNTS, SEED_USERS } from "../src/lib/samples/definitions";
+import { DEMO_SIGN_INS, SAMPLES, SEED_ACCOUNTS, SEED_USERS, staffEmail } from "../src/lib/samples/definitions";
 
 async function main() {
   const reset = process.argv.includes("--reset");
@@ -22,11 +23,11 @@ async function main() {
     // The audit tables refuse deletes, so the guard is lifted for this reset only, in one transaction.
     await db.transaction(async (tx) => {
       await tx.execute(sql`alter table audit_records disable trigger user`); await tx.execute(sql`alter table audit_events disable trigger user`);
-      await tx.execute(sql`truncate users, submissions, emails, documents, agent_runs, agent_steps, audit_records, audit_events, guide_versions, prompt_versions, change_approvals, policy_accounts, policy_submissions, eval_cases, eval_runs, eval_results restart identity cascade`);
+      await tx.execute(sql`truncate sessions, accounts, verifications, rate_limits, users, submissions, emails, documents, agent_runs, agent_steps, audit_records, audit_events, guide_versions, prompt_versions, change_approvals, policy_accounts, policy_submissions, eval_cases, eval_runs, eval_results restart identity cascade`);
       await tx.execute(sql`alter table audit_records enable trigger user`); await tx.execute(sql`alter table audit_events enable trigger user`);
     });
   }
-  await db.insert(t.users).values(SEED_USERS);
+  await db.insert(t.users).values(SEED_USERS.map((u) => ({ ...u, email: staffEmail(u.name), emailVerified: true })));
   await db.insert(t.guideVersions).values([
     { version: "v2.0", status: "retired", content: GUIDE_V20, changeSummary: "First structured version of the guide.", author: "Gordon Blythe", createdAt: new Date("2025-12-10") },
     { version: "v2.1", status: "active", content: GUIDE_V21, changeSummary: "Single-loss referral trigger lowered from $300,000 to $250,000.", author: "Gordon Blythe", pdfPath: "/samples/Tarnfield_Appetite_Guide_v2.1.pdf", createdAt: new Date("2026-06-12") },
@@ -47,7 +48,13 @@ async function main() {
     const r = await receiveEmail({ from: s.broker.email, subject: s.subject, body: `Hello,\n\n${s.note.join("\n\n")}\n\nRegards,\n${s.broker.contact}\n${s.broker.firm}`, messageId: `<${s.key}@broker.example>`, receivedAt: new Date(s.receivedAt), sampleKey: s.key, attachments });
     console.log(`  ${r.ref}  ${s.insured} (${s.broker.firm})`);
   }
-  console.log("Seeded. Start the app, then run `npm run agents:process` to have the agents read the inbox.");
+  console.log("\nSign-in accounts. Passwords are stored only as hashes, so note them now:");
+  for (const u of SEED_USERS.filter((x) => DEMO_SIGN_INS.includes(x.id))) {
+    const password = process.env.DEMO_PASSWORD || newPassword();
+    await setPassword(u.id, password);
+    console.log(`  ${u.role.padEnd(19)} ${staffEmail(u.name).padEnd(36)} ${process.env.DEMO_PASSWORD ? "(DEMO_PASSWORD)" : password}`);
+  }
+  console.log("\nSeeded. Start the app, then run `npm run agents:process` to have the agents read the inbox.");
   process.exit(0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

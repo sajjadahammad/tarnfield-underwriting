@@ -1,3 +1,4 @@
+import { outgoingKey } from "./key";
 import { normalizeName } from "./normalize";
 
 export type PolicyAccount = { id: string; name: string; state: string; status: string; policyNumber: string | null; brokerFirm: string; effectiveDate: string | null };
@@ -25,7 +26,7 @@ export class HttpPolicyClient implements PolicyClient {
   private async call<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetch(`${baseUrl()}/api/policy-system${path}`, {
       ...init, cache: "no-store", signal: AbortSignal.timeout(15_000),
-      headers: { "content-type": "application/json", ...(process.env.POLICY_SYSTEM_API_KEY ? { "x-api-key": process.env.POLICY_SYSTEM_API_KEY } : {}) },
+      headers: { "content-type": "application/json", ...(outgoingKey() ? { "x-api-key": outgoingKey()! } : {}) },
     });
     if (!res.ok) throw new Error(`Policy system returned ${res.status} for ${init?.method ?? "GET"} ${path.split("?")[0]}`);
     return ((await res.json()) as { data: T }).data;

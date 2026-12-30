@@ -193,5 +193,6 @@ export const SEED_USERS: { id: string; name: string; role: "assistant" | "underw
   { id: "cuo-1", name: "Rosalind Achebe", role: "cuo", specialties: [] },
   { id: "cmp-1", name: "Victor Lindgren", role: "compliance", specialties: [] },
 ];
-/** The person each role in the demo switcher acts as. */
-export const PERSONA = { assistant: "ast-1", underwriter: "uw-1", senior_underwriter: "sr-1", cuo: "cuo-1", compliance: "cmp-1" } as const;
+/** One person per role gets a password when the demo is seeded. */
+export const DEMO_SIGN_INS = ["ast-1", "uw-1", "sr-1", "cuo-1", "cmp-1"];
+export const staffEmail = (name: string) => `${name.toLowerCase().replace(/\s+/g, ".")}@tarnfield.example`;

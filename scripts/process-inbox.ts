@@ -1,8 +1,17 @@
-/** Asks the running app to process every unread or failed submission, oldest first. */
+/** Signs in to the running app and has it process every unread or failed submission, oldest first. */
 import "./env";
 const base = (process.env.APP_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
-const call = async (p: string, method = "GET") => { const r = await fetch(base + p, { method }); const j = await r.json(); if (!r.ok) throw new Error(j.error ?? r.statusText); return j.data; };
+let cookie = "";
+async function signIn() {
+  const email = process.env.APP_EMAIL || "priya.raman@tarnfield.example", password = process.env.APP_PASSWORD || process.env.DEMO_PASSWORD;
+  if (!password) throw new Error("Set APP_EMAIL and APP_PASSWORD to an account that can sign in.");
+  const r = await fetch(`${base}/api/auth/sign-in/email`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ email, password }) });
+  if (!r.ok) throw new Error(`Could not sign in as ${email} (${r.status}).`);
+  cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+}
+const call = async (p: string, method = "GET") => { const r = await fetch(base + p, { method, headers: { cookie } }); const j = await r.json(); if (!r.ok) throw new Error(j.error ?? r.statusText); return j.data; };
 async function main() {
+  await signIn();
   const list: { id: string; ref: string; insuredName: string; brokerFirm: string }[] = await call("/api/submissions?status=received,failed");
   if (!list.length) return console.log("Nothing to process.");
   let failed = 0;

@@ -6,7 +6,7 @@ import { handler, HttpError, logEvent, requireRole } from "@/lib/server-utils";
 
 const input = z.object({ kind: z.enum(["guide", "prompt"]), targetId: z.string().min(1), action: z.enum(["approve", "reject"]), note: z.string().trim().min(10, "Write a short approval note.").max(1000) });
 export const POST = handler(async (req: Request) => {
-  const u = await requireRole(["compliance", "cuo"], "approve changes. Switch to Compliance or CUO");
+  const u = await requireRole(["compliance", "cuo"], "approve changes");
   const b = input.safeParse(await req.json().catch(() => null));
   if (!b.success) throw new HttpError(422, b.error.issues[0].message);
   const { kind, targetId, action, note } = b.data;

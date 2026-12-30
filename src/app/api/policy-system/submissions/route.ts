@@ -13,7 +13,7 @@ export const GET = handler(async (req: Request) => {
   const q = new URL(req.url).searchParams, name = normalizeName(q.get("name") ?? ""), ref = q.get("externalRef");
   const rows = await db.select().from(p).where(ref ? eq(p.externalRef, ref) : name ? or(like(p.normalizedName, `%${name}%`), sql`${name} like '%' || ${p.normalizedName} || '%'`) : undefined).orderBy(desc(p.updatedAt)).limit(200);
   return Response.json({ data: rows.map(view) });
-});
+}, { open: true });
 
 const body = z.object({
   externalRef: z.string().min(1).max(60), insuredName: z.string().min(1).max(200), state: z.string().max(30), brokerFirm: z.string().min(1).max(200),
@@ -39,4 +39,4 @@ export const POST = handler(async (req: Request) => {
     return { created: true, row: (await tx.insert(p).values({ ...set, id: `SUB-${now.getUTCFullYear()}-${String(next).padStart(4, "0")}`, receivedAt: receivedAt ? new Date(receivedAt) : now }).returning())[0] };
   });
   return Response.json({ data: view(row.row) }, { status: row.created ? 201 : 200 });
-});
+}, { open: true });
