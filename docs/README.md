@@ -12,6 +12,7 @@ Tarnfield Commercial Insurance is fictional, and so are all people, brokers, ins
 - [Assumptions](#assumptions)
 - [A 10-minute tour](#a-10-minute-tour)
 - [How it works](#how-it-works)
+- [Sign-in and accounts](#sign-in-and-accounts)
 - [Deploy to Vercel](#deploy-to-vercel)
 - [Environment variables](#environment-variables)
 - [Checks](#checks)
@@ -23,7 +24,7 @@ You need Node 20.9 or later and an API key for Anthropic, OpenAI or Google.
 
 ```bash
 npm install
-cp .env.example .env.local     # set LLM_PROVIDER and its key
+cp .env.example .env.local     # set LLM_PROVIDER, its key, BETTER_AUTH_SECRET and DEMO_PASSWORD
 npm run db:local               # leave running: a local Postgres, nothing to install
 ```
 
@@ -34,7 +35,7 @@ npm run db:migrate && npm run db:seed
 npm run dev                    # http://localhost:3000
 ```
 
-In a third, have the agents read the seven seeded emails:
+Sign in with one of the [demo accounts](#sign-in-and-accounts) and your `DEMO_PASSWORD`. In a third terminal, have the agents read the seven seeded emails:
 
 ```bash
 npm run agents:process
@@ -75,15 +76,16 @@ Dana Whitfield left these points open. Each is a proposal to confirm with Tarnfi
 
 - **Email:** nothing leaves the app. "Approve & Send" writes to a stand-in outbox, and `POST /api/inbox/receive` is where a real mailbox would connect.
 - **Policy system:** a small REST API in this repository. Point `POLICY_SYSTEM_BASE_URL` at the real one; field names will need mapping.
-- **Sign-in:** the role switcher is a demo aid and **not security**. Anyone who can open the app can choose any role. Add single sign-on before using real data.
 - **History:** the seeded guide versions, prompt approvals and staff names are invented.
 
 ## A 10-minute tour
 
+Each role is a separate account, so sign out and in again to change role. Private browser windows let you keep two open.
+
 1. **Inbox, as Assistant.** Open Delmar Print Works. The schedule has no years built, so the agent has drafted an email. Edit it, then **Approve & Send**, then **Simulate Broker Reply**. The reply is matched, the agents run again, and the file becomes ready.
 2. **Queue, as Underwriter.** Files we want to write come first, then the nearest start date. The queue shows broker, TIV, authority and fit.
 3. **Workbench.** Open Meridian. Click a source chip to see the PDF passage, or any figure in the 32-location schedule to see its Excel cell. The schedule is $900,000 above the application, and that is flagged.
-4. **Decide.** As Underwriter you cannot quote Meridian at $42.8M. Refer it, switch to Senior UW, and quote.
+4. **Decide.** As Underwriter you cannot quote Meridian at $42.8M. Refer it, sign in as the senior, and quote.
 5. **Disagree.** As CUO, quote Orrin Cold Storage against the decline. You must choose a category and give a reason.
 6. **Clearance.** Tolland Furniture arrives from two brokers under slightly different names. The second is flagged.
 7. **Audit & Evals, as Compliance.** Pick a random file, download its JSON or print the packet. Run the evals. Approve guide v2.2, which then waits for its own start date.
@@ -124,45 +126,79 @@ Every model step stores `model_id`, `prompt_version`, `appetite_guide_version`, 
 | `src/lib/agents`                               | The four agents, prompts, provider switch and step logging   |
 | `src/lib/guide`                                | Appetite guide text and rules, rule engine, version schedule |
 | `src/lib/parsing`                              | PDF, XLSX and CSV reading, and quote matching                |
+| `src/lib/auth.ts`                              | Better Auth configuration                                    |
 | `src/lib/authority.ts`                         | The authority matrix, shared by the API and the decision bar |
 | `src/lib/{pipeline,intake,decisions,evals}.ts` | Orchestration, email matching, audit records, eval scoring   |
 | `src/app/api`                                  | HTTP API, including the stand-in policy system               |
 | `src/app/globals.css`                          | Every design token. Components use named classes only        |
 | `public/samples`                               | Generated PDFs and spreadsheets, and the 22-page guide       |
 
+## Sign-in and accounts
+
+Sign-in uses [Better Auth](https://www.better-auth.com) with email and password. Accounts and sessions are in your own Postgres. A person's role comes from their account, and audit records carry the name of whoever signed in.
+
+Seeding creates 25 staff. Five can sign in, one per role:
+
+| Role               | Email                               |
+| ------------------ | ----------------------------------- |
+| Assistant          | `priya.raman@tarnfield.example`     |
+| Underwriter        | `claire.donnelly@tarnfield.example` |
+| Senior underwriter | `gordon.blythe@tarnfield.example`   |
+| CUO                | `rosalind.achebe@tarnfield.example` |
+| Compliance         | `victor.lindgren@tarnfield.example` |
+
+They share `DEMO_PASSWORD` if it is set. Otherwise seeding prints a random password for each, once. **Do not reuse the demo accounts for real work.**
+
+```bash
+npm run accounts -- list
+npm run accounts -- add "Full Name" name@company.com underwriter
+npm run accounts -- password name@company.com     # new password; ends their sessions
+npm run accounts -- disable name@company.com      # ends their sessions; history stays
+```
+
+- Nobody can register themselves. Only an administrator with database access can add accounts.
+- Sessions last 12 hours and are not extended. Disabling an account takes effect on the next request.
+- After 20 sign-in attempts from one address, further ones are refused until a minute passes without any. There is no lock per account.
+- Every page and API route requires a session. The exceptions check a key instead: the policy system API, and the inbox webhook when `INBOX_WEBHOOK_SECRET` is set.
+- Files under `/samples` are public. They hold only fictional documents, including the demo appetite guide. Move the real guide behind sign-in.
+- Not included: single sign-on, two-factor and password reset by email. Better Auth has plugins for all three.
+
 ## Deploy to Vercel
 
 1. Create a Neon or Supabase database. Use its **pooled** connection string.
-2. Import the repository in Vercel. Set `DATABASE_URL`, `LLM_PROVIDER` and that provider's key.
+2. Import the repository in Vercel. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `LLM_PROVIDER` and that provider's key. On a custom domain, also set `BETTER_AUTH_URL`.
 3. From your machine, with `DATABASE_URL` pointing at the new database, run `npm run db:migrate && npm run db:seed`.
-4. Deploy, then run `APP_URL=https://your-app.vercel.app npm run agents:process`.
+4. Deploy, then run `APP_URL=https://your-app.vercel.app npm run agents:process`. It signs in as the demo assistant, or as `APP_EMAIL` and `APP_PASSWORD` if you set them.
 
 Agent runs continue after the response is sent and may use up to 300 seconds, so check that your Vercel plan allows that duration. Vercel limits a request body to about 4.5 MB, so uploads are capped at 4 MB.
 
-A public demo has no sign-in, so visitors can spend your model budget. `MAX_AGENT_RUNS_PER_DAY` limits that. Turn on Vercel's deployment protection if the link does not need to be public.
+`MAX_AGENT_RUNS_PER_DAY` limits what signed-in people can spend on the model. The app calls its own policy API over the public address, so Vercel deployment protection would block the agents; rely on sign-in instead.
 
 `npm run db:reset` deletes **all** data in whichever database `DATABASE_URL` names, including audit records.
 
 ## Environment variables
 
-| Variable                                                                | Required    | Purpose                                                                                 |
-| ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                          | Yes         | Any Postgres 14+                                                                        |
-| `LLM_PROVIDER`                                                          | Yes         | `anthropic`, `openai` or `google`                                                       |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` | One of them | The key for the chosen provider                                                         |
-| `LLM_MODEL`                                                             | No          | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-argon`                            |
-| `LLM_EFFORT`                                                            | No          | `low`, `medium` (default) or `high`                                                     |
-| `MAX_AGENT_RUNS_PER_DAY`                                                | No          | Default 200, counted over 24 hours. An eval uses 7                                      |
-| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                       | No          | An external policy system, and the key for its API                                      |
-| `INBOX_WEBHOOK_SECRET`                                                  | Recommended | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret` |
-| `DB_POOL_MAX`                                                           | No          | Database connections per instance, default 5                                            |
+| Variable                                                                | Required      | Purpose                                                                                                    |
+| ----------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                          | Yes           | Any Postgres 14+                                                                                           |
+| `BETTER_AUTH_SECRET`                                                    | Yes           | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                                   |
+| `BETTER_AUTH_URL`                                                       | Custom domain | The public address of the app                                                                              |
+| `DEMO_PASSWORD`                                                         | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process` |
+| `LLM_PROVIDER`                                                          | Yes           | `anthropic`, `openai` or `google`                                                                          |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` | One of them   | The key for the chosen provider                                                                            |
+| `LLM_MODEL`                                                             | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-argon`                                               |
+| `LLM_EFFORT`                                                            | No            | `low`, `medium` (default) or `high`                                                                        |
+| `MAX_AGENT_RUNS_PER_DAY`                                                | No            | Default 200, counted over 24 hours. An eval uses 7                                                         |
+| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                       | No            | An external policy system, and the key for its API                                                         |
+| `INBOX_WEBHOOK_SECRET`                                                  | Recommended   | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret`                    |
+| `DB_POOL_MAX`                                                           | No            | Database connections per instance, default 5                                                               |
 
 Claude Opus 5.6 requires 30-day data retention at Anthropic. An organisation with zero data retention should set `LLM_MODEL=claude-opus-5-5`.
 
 ## Checks
 
 ```bash
-npm test               # authority, guide rules, citations, schedules, completeness
+npm test               # sign-in redirects, authority, guide rules, citations, schedules, completeness
 npm run typecheck
 npm run lint:ui        # fails on arbitrary Tailwind values
 npm run build

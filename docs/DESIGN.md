@@ -103,7 +103,7 @@ Every custom value is a named token in `src/app/globals.css`. Components use tho
 - **Left:** Minimal geometric monochrome Tarnfield mark + `Tarnfield` wordmark.
 - **Center:** Frosted pill container (`bg-white/60 backdrop-blur-md p-1 rounded-full border border-white/80`) housing main views: `Inbox` · `Queue` · `Policy System` · `Audit & Evals`. Active tab uses crisp solid `#111318` (obsidian) or elevated `#FFFFFF` pill with soft shadow.
 - **Right:**
-  - Compact **Role Switcher Pill** (`Assistant` · `Underwriter` · `Senior UW` · `CUO` · `Compliance`)
+  - Compact **Account Pill** (name and role), with change password and sign out
   - Primary **Obsidian CTA Pill**: `+ New Submission` (`bg-ink text-white rounded-full px-4 py-2 text-xs font-medium`)
 
 ### B. Signature Obsidian Buttons with Status Dot _(Home Vision)_

@@ -51,7 +51,7 @@ We will implement **4 real, inspectable TypeScript agents** in an explicit pipel
 
 ## 3. Product & UX Decisions
 
-- **Role-Based Demo Switcher (Skip Heavy Auth):** Instant switcher in the header (`Underwriting Assistant` · `Underwriter` · `Senior UW` · `CUO` · `Compliance Auditor`) so reviewers and presentation stakeholders can inspect every workflow effortlessly.
+- **Real Sign-In with Better Auth** _(replaces the planned role switcher)_**:** Email and password, with accounts and sessions in our own Postgres. The role comes from the account, so authority limits and audit names cannot be chosen by the person using the app. One demo account per role keeps every workflow easy to inspect.
 - **Click-to-Source Provenance Everywhere:** Clicking any extracted figure highlights/opens the exact source PDF page or SOV spreadsheet row & cell beside the underwriting summary.
 - **Underwriter Queue Prioritization:** Prominently display **Policy Start Date** (with urgency indicator), **Broker**, **Appetite Fit**, and **TIV / Authority Tier** so underwriters focus on winnable in-appetite business first.
 - **No Vector DB / RAG Over-Engineering:** The 22-page Appetite Guide is stored as a structured, section-indexed, versioned document (with a real downloadable 22-page sample PDF) passed cleanly into the Triage Agent for 100% deterministic clause citations.
