@@ -45,3 +45,6 @@ Thumbs.db
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Written by the Next.js CLI on `next dev`
+/AGENTS.md
