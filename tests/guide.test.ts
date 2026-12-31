@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { settle } from "../src/lib/agents/triage";
 import { GUIDE_V21 as g, GUIDE_V22_DRAFT } from "../src/lib/guide/content";
-import { constructionClass, evaluateRules, requiredAuthority, resolveOutcome, tierForTiv } from "../src/lib/guide/evaluate";
+import { constructionClass, evaluateRules, requiredAuthority, resolveOutcome, ruledSections, tierForTiv } from "../src/lib/guide/evaluate";
 import { startsLater } from "../src/lib/guide/schedule";
 import type { Extraction } from "../src/lib/types";
 import { claimOf, extraction, fieldOf, locationOf } from "./helpers";
@@ -58,4 +58,16 @@ test("every rule cites a section that exists, inside a 22-page guide", () => {
 test("an approved guide waits for its effective date", () => {
   assert.equal(startsLater("2027-02-01", "2026-12-30"), true);
   assert.equal(startsLater("2027-02-01", "2027-02-01"), false);
+});
+
+test("the model cannot dispute a section that code tested, even one that passed quietly", () => {
+  const x = extraction(), raw = { industryClass: g.rules.industries.find((i) => i.appetite === "accepted")!.code, industryReason: "", hazards: [], recommendation: "refer" as const, summary: "Refer this." };
+  const t = settle({ ...raw, extraFindings: ruledSections(g).map((sectionId) => ({ sectionId, explanation: "Disputed" })) }, evaluateRules(x, g), x, g);
+  assert.ok(!t.findings.some((f) => f.explanation === "Disputed"));
+  assert.equal(t.recommendation, "quote");
+  assert.match(t.summary, /Quote: no excluded or referral result/);
+});
+test("a summary that agrees with the result is kept", () => {
+  const x = extraction(), t = settle({ industryClass: g.rules.industries.find((i) => i.appetite === "accepted")!.code, industryReason: "", hazards: [], extraFindings: [], recommendation: "quote", summary: "Dry goods." }, evaluateRules(x, g), x, g);
+  assert.equal(t.summary, "Dry goods.");
 });

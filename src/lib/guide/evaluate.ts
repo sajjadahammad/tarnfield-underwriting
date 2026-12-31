@@ -28,6 +28,9 @@ export function constructionClass(v: unknown, g: Guide) {
 }
 const isNo = (v: unknown) => /^(n|no|none|false|0)$/i.test(String(v ?? "").trim());
 
+/** Every section the rules below decide, including those they pass without a finding. */
+export const ruledSections = ({ rules: r }: Guide) => [r.states.sectionAccepted, r.states.sectionRefer, r.states.sectionExcluded, r.constructionSection, r.yearBuilt.sectionId, r.sprinklers.sectionId, r.concentration.sectionId, r.loss.sectionId, r.discrepancy.sectionId];
+
 /** Everything in the guide that can be tested without judgement. The triage agent cannot overrule these results. */
 export function evaluateRules(x: Extraction, g: Guide): Finding[] {
   const r = g.rules, out: Finding[] = [];
