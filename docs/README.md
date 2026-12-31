@@ -6,6 +6,8 @@ Four AI agents prepare each broker submission. A person makes every decision and
 
 Tarnfield Commercial Insurance is fictional, and so are all people, brokers, insureds and documents in this repository.
 
+**Using the hosted site?** AI is not switched on there, so the agents need your own key. See [Why AI is off on the hosted site](#why-ai-is-off-on-the-hosted-site).
+
 **Other documents:** [Client brief](CLIENT_BRIEF.md) · [Discovery Q&A](DISCOVERY.md) · [Decisions](DECISIONS.md) · [Design](DESIGN.md)
 
 ## Contents
@@ -53,6 +55,22 @@ Anyone signed in can open the account menu, choose **AI model** and enter their 
 - Signing out removes it, and so does **Remove key**. Otherwise it lasts 30 days. Changing `BETTER_AUTH_SECRET` also makes saved keys unreadable.
 - These runs do not count towards `MAX_AGENT_RUNS_PER_DAY`. The audit record shows the provider and model used, and adding or removing a key is logged without the key itself.
 - Email that arrives through the mail webhook has no signed-in person, so it uses the server's key.
+
+### Why AI is off on the hosted site
+
+The hosted site has no AI key of its own, on purpose:
+
+- **Cost:** every agent run is billed to whoever owns the key. A shared key would let any visitor spend the owner's money.
+- **The free model stays at home:** the Qwen model used in development runs on a personal computer, which a hosted site cannot reach.
+
+To run the agents there:
+
+1. Get an API key from Anthropic, OpenAI, Google or Mistral. The account needs credit or quota.
+2. Sign in, open the account menu and choose **AI model**.
+3. Choose the provider, paste the key and select **Test and save**.
+4. Open a submission and select **Run agents**.
+
+Without a key you can still sign in, read the submissions and look around. Only the agents and evals need one. Runs are billed to your account and send the submission's emails and documents to that provider, so set a spending limit with them first.
 
 ### Use a free model on your own computer
 
@@ -265,10 +283,10 @@ npm run accounts -- disable name@company.com      # ends their sessions; history
 ## Deploy to Vercel
 
 1. Create a Neon or Supabase database. Use its **pooled** connection string.
-2. Import the repository in Vercel. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `LLM_PROVIDER` and that provider's key. On a custom domain, also set `BETTER_AUTH_URL`.
+2. Import the repository in Vercel. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `LLM_PROVIDER`. Add that provider's key only if you want to pay for everyone's runs; [without it](#why-ai-is-off-on-the-hosted-site), each person adds their own. On a custom domain, also set `BETTER_AUTH_URL`.
 3. From your machine, with `DATABASE_URL` pointing at the new database, run `npm run db:migrate && npm run db:seed`.
    If a setting is missing or wrong, the sign-in page says which one. After changing a setting in Vercel, deploy again.
-4. Deploy, then run `APP_URL=https://your-app.vercel.app npm run agents:process`. It signs in as the demo assistant, or as `APP_EMAIL` and `APP_PASSWORD` if you set them.
+4. Deploy. If the server has its own key, run `APP_URL=https://your-app.vercel.app npm run agents:process`. It signs in as the demo assistant, or as `APP_EMAIL` and `APP_PASSWORD` if you set them.
 
 Agent runs continue after the response is sent and may use up to 300 seconds, so check that your Vercel plan allows that duration. Vercel limits a request body to about 4.5 MB, so uploads are capped at 4 MB.
 
