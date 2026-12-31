@@ -44,6 +44,7 @@
     "@ai-sdk/google": "^4.0.150",
     "@ai-sdk/mistral": "^4.0.107",
     "@ai-sdk/openai": "^4.0.145",
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@tanstack/react-table": "^9.3.8",
     "ai": "^7.1.23",
     "better-auth": "^1.7.32",

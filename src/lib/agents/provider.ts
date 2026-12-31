@@ -1,6 +1,6 @@
 import type { LanguageModel } from "ai";
 
-export type ProviderName = "anthropic" | "openai" | "google" | "mistral" | "test-double";
+export type ProviderName = "anthropic" | "openai" | "google" | "mistral" | "local" | "test-double";
 type Effort = "low" | "medium" | "high";
 
 const DEFAULT_MODEL: Record<ProviderName, string> = {
@@ -9,17 +9,18 @@ const DEFAULT_MODEL: Record<ProviderName, string> = {
   google: "gemini-4-carbon",
   // A dated version, so audit records always name one exact model.
   mistral: "mistral-medium-2604",
+  local: "mlx-community/Qwen3.5-4B-MLX-4bit",
   "test-double": "test-double",
 };
 const KEY_VAR: Record<ProviderName, string | null> = {
-  anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GOOGLE_GENERATIVE_AI_API_KEY", mistral: "MISTRAL_API_KEY", "test-double": null,
+  anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GOOGLE_GENERATIVE_AI_API_KEY", mistral: "MISTRAL_API_KEY", local: null, "test-double": null,
 };
 
 export type ProviderStatus = { provider: ProviderName; modelId: string; ready: boolean; problem: string | null };
 
 export function providerStatus(): ProviderStatus {
   const raw = (process.env.LLM_PROVIDER || "anthropic").toLowerCase();
-  if (!(raw in DEFAULT_MODEL)) return { provider: "anthropic", modelId: "none", ready: false, problem: `LLM_PROVIDER "${raw}" is not supported. Use anthropic, openai, google or mistral.` };
+  if (!(raw in DEFAULT_MODEL)) return { provider: "anthropic", modelId: "none", ready: false, problem: `LLM_PROVIDER "${raw}" is not supported. Use anthropic, openai, google, mistral or local.` };
   const provider = raw as ProviderName;
   const modelId = process.env.LLM_MODEL || DEFAULT_MODEL[provider];
   if (provider === "test-double" && process.env.NODE_ENV === "production")
@@ -58,6 +59,10 @@ export async function getModel(): Promise<{ model: LanguageModel; modelId: strin
       const { mistral } = await import("@ai-sdk/mistral");
       // Reasoning on these models is either off or on.
       return { model: mistral(s.modelId), modelId, providerOptions: { mistral: { reasoningEffort: effort === "low" ? "none" : "high" } } };
+    }
+    case "local": {
+      const { localModel } = await import("./local");
+      return { model: localModel(s.modelId), modelId, providerOptions: {} };
     }
     case "test-double": {
       const { testDouble } = await import("./test-double");
