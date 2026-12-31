@@ -23,6 +23,28 @@ export function matchItems(items: string[], quote: string): number[] {
   }
   return [];
 }
+type PdfItem = { x: number; y: number; s: string };
+/**
+ * Sorts the text of a PDF page into lines of cells, top to bottom. Text too long for its table cell wraps onto a line
+ * of its own, so it is put back in the cell above. The server and the highlighter must agree on this order.
+ */
+export function readingOrder<T extends PdfItem>(items: T[]): T[][][] {
+  const lines: T[][] = [];
+  for (const it of items) { const l = lines.find((x) => Math.abs(x[0].y - it.y) < 3); if (l) l.push(it); else lines.push([it]); }
+  lines.sort((a, b) => b[0].y - a[0].y);
+  const out: T[][][] = [];
+  let lastY = 0;
+  for (const l of lines) {
+    l.sort((a, b) => a.x - b.x);
+    const row = out.at(-1), cells = row && l.map((p) => row.findIndex((c) => Math.abs(c[0].x - p.x) < 2));
+    // Only a table row (three cells or more), only below its later cells, and only words: a line of figures is a row of its own.
+    const wrapped = row && cells && row.length >= 3 && l.length < row.length && lastY - l[0].y < 16 && cells.every((i) => i > 0) && l.every((p) => /[a-z]/i.test(p.s) && !/[$\d]/.test(p.s));
+    if (wrapped) l.forEach((p, i) => row[cells[i]].push(p));
+    else out.push(l.map((p) => [p]));
+    lastY = l[0].y;
+  }
+  return out;
+}
 export const containsQuote = (text: string, quote: string) => matchItems([text], quote).length > 0;
 
 export const colLetter = (i: number) => {

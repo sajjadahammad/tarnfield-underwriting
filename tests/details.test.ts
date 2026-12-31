@@ -2,21 +2,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { trimOverrun, verifyClaim } from "../src/lib/agents/extraction";
-import { joinWrappedCells, parseDocument } from "../src/lib/parsing/parse";
+import { readingOrder } from "../src/lib/parsing/match";
+import { parseDocument } from "../src/lib/parsing/parse";
 import type { SourceDoc } from "../src/lib/parsing/types";
 import { SAMPLES } from "../src/lib/samples/definitions";
 
 const doc = (text: string): SourceDoc[] => [{ id: "d", filename: "L.pdf", receivedOrder: 1, parsed: { kind: "pdf", pages: [{ page: 1, text }] } }];
-const at = (y: number, ...parts: [number, string][]) => ({ y, parts: parts.map(([x, s]) => ({ x, s })) });
+const at = (y: number, ...parts: [number, string][]) => parts.map(([x, s]) => ({ x, y, s }));
+const read = (...lines: ReturnType<typeof at>[]) => readingOrder(lines.flat()).map((l) => l.map((c) => c.map((i) => i.s).join(" ")));
 const claim = { dateOfLoss: "2022-10-05", type: "Equipment breakdown", status: "Closed", incurred: 27600, sourceFile: "L.pdf", location: "p.1", quote: "Incurred  $27,600", confidence: 1 };
 
 test("wrapped words return to their cell, and real rows stay apart", () => {
   const row = at(100, [10, "2022-10-05"], [80, "Equipment"], [150, "Closed"], [200, "$27,600"]);
-  assert.deepEqual(joinWrappedCells([row, at(88, [80, "breakdown"])]).map((l) => l.parts.map((p) => p.s)), [["2022-10-05", "Equipment breakdown", "Closed", "$27,600"]]);
-  assert.equal(joinWrappedCells([row, at(88, [10, "Lakeshore"])]).length, 2, "first column starts a row");
-  assert.equal(joinWrappedCells([row, at(88, [200, "$900"])]).length, 2, "figures are a row of their own");
-  assert.equal(joinWrappedCells([row, at(40, [80, "breakdown"])]).length, 2, "too far below");
-  assert.equal(joinWrappedCells([at(100, [10, "Label"], [80, "Long value"]), at(88, [80, "goes on"])]).length, 2, "form lines are not tables");
+  assert.deepEqual(read(row, at(88, [80, "breakdown"])), [["2022-10-05", "Equipment breakdown", "Closed", "$27,600"]]);
+  assert.equal(read(row, at(88, [10, "Lakeshore"])).length, 2, "first column starts a row");
+  assert.equal(read(row, at(88, [200, "$900"])).length, 2, "figures are a row of their own");
+  assert.equal(read(row, at(40, [80, "breakdown"])).length, 2, "too far below");
+  assert.equal(read(at(100, [10, "Label"], [80, "Long value"]), at(88, [80, "goes on"])).length, 2, "form lines are not tables");
 });
 test("a claim cites its own row, found by date and amount", () => {
   const row = "2022-10-05  Equipment breakdown  Closed  $27,600  $0  $27,600  CNC spindle failure", v = verifyClaim(doc(`Total incurred, 5 years  $27,600\n${row}`), claim);

@@ -1,7 +1,7 @@
 "use client";
 import { ChevronLeft, ChevronRight, Download, TriangleAlert } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { colLetter, matchItems, parseCellRef, parsePageRef } from "@/lib/parsing/match";
+import { colLetter, matchItems, parseCellRef, parsePageRef, readingOrder } from "@/lib/parsing/match";
 import type { ParsedDoc } from "@/lib/parsing/types";
 import type { Provenance } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -133,9 +133,7 @@ export function PdfView({ url, location, quote, n, onPage }: { url: string; loca
         const items = (await p.getTextContent()).items.flatMap((i) => ("str" in i && i.str.trim() ? [i] : []));
         if (gone || !canvas.current) return;
         // Same reading order as the server, so the same quotes match.
-        const lines: { y: number; items: typeof items }[] = [];
-        for (const it of items) { const y = it.transform[5]; const l = lines.find((x) => Math.abs(x.y - y) < 3); if (l) l.items.push(it); else lines.push({ y, items: [it] }); }
-        const ordered = lines.sort((a, b) => b.y - a.y).flatMap((l) => l.items.sort((a, b) => a.transform[4] - b.transform[4]));
+        const ordered = readingOrder(items.map((item) => ({ x: item.transform[4] as number, y: item.transform[5] as number, s: item.str, item }))).flat(2).map((i) => i.item);
         const hits = quote ? matchItems(ordered.map((i) => i.str), quote).map((i) => ordered[i]) : [];
         const out = canvas.current, g = out.getContext("2d")!; out.width = off.width; out.height = off.height; g.drawImage(off, 0, 0); setDrawn(page);
         const css = getComputedStyle(document.documentElement); let top = Infinity;
