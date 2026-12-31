@@ -286,6 +286,7 @@ npm run accounts -- disable name@company.com      # ends their sessions; history
 2. Import the repository in Vercel. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `LLM_PROVIDER`. Add that provider's key only if you want to pay for everyone's runs; [without it](#why-ai-is-off-on-the-hosted-site), each person adds their own. On a custom domain, also set `BETTER_AUTH_URL`.
 3. From your machine, with `DATABASE_URL` pointing at the new database, run `npm run db:migrate && npm run db:seed`.
    If a setting is missing or wrong, the sign-in page says which one. After changing a setting in Vercel, deploy again.
+   `vercel.json` runs the app in Singapore (`sin1`), next to the current database. If your database is elsewhere, change it to [the closest region](https://vercel.com/docs/regions): each page makes several queries, so distance makes it slow.
 4. Deploy. If the server has its own key, run `APP_URL=https://your-app.vercel.app npm run agents:process`. It signs in as the demo assistant, or as `APP_EMAIL` and `APP_PASSWORD` if you set them.
 
 Agent runs continue after the response is sent and may use up to 300 seconds, so check that your Vercel plan allows that duration. Vercel limits a request body to about 4.5 MB, so uploads are capped at 4 MB.

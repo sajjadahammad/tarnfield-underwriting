@@ -28,6 +28,9 @@ export function providerStatus(own?: OwnKey): ProviderStatus {
   const modelId = process.env.LLM_MODEL || DEFAULT_MODEL[provider];
   if (provider === "test-double" && process.env.NODE_ENV === "production")
     return { provider, modelId, ready: false, problem: "The test double cannot run in production. Set LLM_PROVIDER to a real provider." };
+  // A hosted site has no model server beside it, so an address on this machine can never answer there.
+  if (provider === "local" && process.env.VERCEL && /^https?:\/\/(localhost|127\.|\[::1\])/.test(process.env.LOCAL_LLM_BASE_URL || "http://127.0.0.1"))
+    return { provider, modelId, ready: false, problem: "LLM_PROVIDER is local, and a hosted site cannot reach a model on your computer." };
   const key = KEY_VAR[provider];
   if (key && !process.env[key]) return { provider, modelId, ready: false, problem: `${key} is not set, so the agents cannot run.` };
   return { provider, modelId, ready: true, problem: null };
