@@ -1,12 +1,11 @@
+import { headers } from "next/headers";
 import { TopNav } from "@/components/nav";
 import { providerStatus } from "@/lib/agents/provider";
-import { sessionUser } from "@/lib/server-utils";
+import { pageUser } from "@/lib/server-utils";
 
 export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const u = await sessionUser(), p = providerStatus();
-  // The page itself redirects to sign-in.
-  if (!u) return children;
+  const u = await pageUser((await headers()).get("x-page") ?? "/inbox"), p = providerStatus();
   const notice = p.problem ?? (p.provider === "test-double" ? "Test double active. Agent results are scripted and do not come from a language model." : null);
   return (
     <>

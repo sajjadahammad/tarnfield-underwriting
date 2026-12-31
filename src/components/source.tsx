@@ -5,7 +5,9 @@ import { colLetter, matchItems, parseCellRef, parsePageRef } from "@/lib/parsing
 import type { ParsedDoc } from "@/lib/parsing/types";
 import type { Provenance } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PageOutline } from "./skeletons";
 import { Button } from "./ui/button";
+import { Spinner } from "./ui/spinner";
 
 export type ViewDoc = { id: string; filename: string; parsed: ParsedDoc; url: string };
 export type Target = { docId: string; location: string; quote: string; n: number };
@@ -98,7 +100,7 @@ function SheetView({ parsed, location, n }: { parsed: Extract<ParsedDoc, { kind:
 type PdfDoc = import("pdfjs-dist").PDFDocumentProxy;
 export function PdfView({ url, location, quote, n, onPage }: { url: string; location: string; quote: string; n: number; onPage: (p: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
-  const [doc, setDoc] = useState<PdfDoc | null>(null), [error, setError] = useState(false), [width, setWidth] = useState(0);
+  const [doc, setDoc] = useState<PdfDoc | null>(null), [error, setError] = useState(false), [width, setWidth] = useState(0), [drawn, setDrawn] = useState<number | null>(null);
   const page = Math.min(Math.max(1, parsePageRef(location) ?? 1), doc?.numPages ?? 1);
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function PdfView({ url, location, quote, n, onPage }: { url: string; loca
         for (const it of items) { const y = it.transform[5]; const l = lines.find((x) => Math.abs(x.y - y) < 3); if (l) l.items.push(it); else lines.push({ y, items: [it] }); }
         const ordered = lines.sort((a, b) => b.y - a.y).flatMap((l) => l.items.sort((a, b) => a.transform[4] - b.transform[4]));
         const hits = quote ? matchItems(ordered.map((i) => i.str), quote).map((i) => ordered[i]) : [];
-        const out = canvas.current, g = out.getContext("2d")!; out.width = off.width; out.height = off.height; g.drawImage(off, 0, 0);
+        const out = canvas.current, g = out.getContext("2d")!; out.width = off.width; out.height = off.height; g.drawImage(off, 0, 0); setDrawn(page);
         const css = getComputedStyle(document.documentElement); let top = Infinity;
         for (const h of hits) {
           const [x, y] = viewport.convertToViewportPoint(h.transform[4], h.transform[5]), hh = (h.height || 10) * scale, pad = 3 * dpr;
@@ -152,8 +154,8 @@ export function PdfView({ url, location, quote, n, onPage }: { url: string; loca
   if (error) return <div className="card p-5 text-ink-2">This PDF could not be displayed. Download the original file to read it.</div>;
   return (
     <div className="card flex min-h-96 flex-1 flex-col overflow-hidden">
-      <div ref={box} className="pane-scroll min-h-0 flex-1">{!doc && <p className="p-5 text-ink-3">Loading document</p>}<canvas ref={canvas} role="img" aria-label={`Page ${page}${quote ? `. Highlighted: ${quote}` : ""}`} className="block w-full" /></div>
-      {doc && doc.numPages > 1 && <div className="flex items-center justify-center gap-2 border-t border-line bg-subtle py-1"><Button variant="ghost" size="icon" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft className="size-4" /></Button><span className="text-xs tabular-nums text-ink-2">Page {page} of {doc.numPages}</span><Button variant="ghost" size="icon" aria-label="Next page" disabled={page >= doc.numPages} onClick={() => onPage(page + 1)}><ChevronRight className="size-4" /></Button></div>}
+      <div ref={box} className="pane-scroll min-h-0 flex-1">{drawn == null && <div role="status" className="p-4"><span className="sr-only">Loading document</span><PageOutline /></div>}<canvas ref={canvas} role="img" aria-label={`Page ${page}${quote ? `. Highlighted: ${quote}` : ""}`} className={cn("w-full transition-opacity", drawn == null ? "hidden" : "block", drawn !== null && drawn !== page && "opacity-50")} /></div>
+      {doc && doc.numPages > 1 && <div className="flex items-center justify-center gap-2 border-t border-line bg-subtle py-1"><Button variant="ghost" size="icon" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft className="size-4" /></Button><span className="text-xs tabular-nums text-ink-2">Page {page} of {doc.numPages}</span>{drawn !== page && <Spinner className="text-ink-3" />}<Button variant="ghost" size="icon" aria-label="Next page" disabled={page >= doc.numPages} onClick={() => onPage(page + 1)}><ChevronRight className="size-4" /></Button></div>}
     </div>
   );
 }

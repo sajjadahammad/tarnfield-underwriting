@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 export async function api<T = unknown>(url: string, init: { method?: string; json?: unknown; form?: FormData } = {}): Promise<T> {
@@ -11,15 +11,15 @@ export async function api<T = unknown>(url: string, init: { method?: string; jso
   if (!res.ok) throw new Error(j.error ?? (res.status === 413 ? "The files are too large to upload. Keep the total under 4 MB." : `Request failed (${res.status})`));
   return j.data as T;
 }
-/** Runs an action, shows the result, and refreshes server data. */
+/** Runs an action, shows the result, and refreshes server data. Stays busy until the refreshed page is on screen. */
 export function useAction() {
   const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null), [, start] = useTransition();
   const run = useCallback(async <T,>(name: string, fn: () => Promise<T>, done?: string | ((r: T) => string)): Promise<T | undefined> => {
     setBusy(name);
-    try { const r = await fn(); if (done) toast.success(typeof done === "function" ? done(r) : done); router.refresh(); return r; }
-    catch (e) { toast.error((e as Error).message); router.refresh(); return undefined; }
-    finally { setBusy(null); }
+    try { const r = await fn(); if (done) toast.success(typeof done === "function" ? done(r) : done); return r; }
+    catch (e) { toast.error((e as Error).message); return undefined; }
+    finally { start(() => { router.refresh(); setBusy(null); }); }
   }, [router]);
   return { busy, run };
 }

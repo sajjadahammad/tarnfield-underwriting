@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
+import { Spinner } from "./spinner";
 
 export const buttonVariants = cva("inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45", {
   variants: {
@@ -14,9 +15,9 @@ export const buttonVariants = cva("inline-flex items-center justify-center gap-2
   },
   defaultVariants: { variant: "secondary", size: "md" },
 });
-type Props = React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean; dot?: boolean };
-export function Button({ className, variant, size, asChild, dot, children, type = "button", ...p }: Props) {
+type Props = React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean; dot?: boolean; /** Shows a spinner and blocks a second click. */ loading?: boolean };
+export function Button({ className, variant, size, asChild, dot, loading, disabled, children, type = "button", ...p }: Props) {
   const cls = cn(buttonVariants({ variant, size }), className);
   if (asChild) return <Slot.Root className={cls} {...p}>{children}</Slot.Root>;
-  return <button type={type} className={cls} {...p}>{dot && <span aria-hidden className="size-1.5 rounded-full bg-current opacity-80" />}{children}</button>;
+  return <button type={type} className={cn(cls, loading && "disabled:cursor-progress disabled:opacity-80")} disabled={disabled || loading} aria-busy={loading || undefined} {...p}>{loading ? <Spinner /> : dot && <span aria-hidden className="size-1.5 rounded-full bg-current opacity-80" />}{children}</button>;
 }

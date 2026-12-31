@@ -38,7 +38,7 @@ function Composer({ d, email, role }: { d: Detail; email: Detail["emails"][numbe
       </div>
       <footer className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="caption">{can ? "Written by the agent. It is sent only when you approve it." : "Only an assistant can approve and send this."}</p>
-        <Button variant="primary" dot disabled={!can || !!busy || d.status === "processing"} onClick={() => void run("approve", () => api(`/api/submissions/${d.id}/broker-email/approve`, { json: { emailId: email.id, subject, body } }), "Email approved and sent")}>Approve &amp; Send</Button>
+        <Button variant="primary" dot loading={!!busy} disabled={!can || d.status === "processing"} onClick={() => void run("approve", () => api(`/api/submissions/${d.id}/broker-email/approve`, { json: { emailId: email.id, subject, body } }), "Email approved and sent")}>{busy ? "Sending" : "Approve & Send"}</Button>
       </footer>
     </article>
   );
@@ -48,7 +48,7 @@ function SimulateReply({ d }: { d: Detail }) {
   return (
     <div className="ml-auto max-w-3xl space-y-2">
       {!scripted && <Field label="What does the broker reply?" hint="This demo file has no scripted reply, so write one."><Textarea rows={4} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Loc 1 was built in 1992 and Loc 2 in 2005." /></Field>}
-      <div className="flex justify-end"><Button disabled={!!busy || (!scripted && typed.trim().length < 5)} onClick={() => void run("reply", () => api<{ matchedBy: string }>(`/api/submissions/${d.id}/simulate-reply`, { json: typed.trim() ? { body: typed.trim() } : {} }), (r) => `Reply matched by ${r.matchedBy}`)}><Reply className="size-3.5" />Simulate Broker Reply</Button></div>
+      <div className="flex justify-end"><Button loading={!!busy} disabled={!scripted && typed.trim().length < 5} onClick={() => void run("reply", () => api<{ matchedBy: string }>(`/api/submissions/${d.id}/simulate-reply`, { json: typed.trim() ? { body: typed.trim() } : {} }), (r) => `Reply matched by ${r.matchedBy}`)}>{!busy && <Reply className="size-3.5" />}Simulate Broker Reply</Button></div>
     </div>
   );
 }

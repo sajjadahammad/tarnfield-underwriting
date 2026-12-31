@@ -1,6 +1,6 @@
 "use client";
-import { Check, CircleAlert, Loader, Minus, RotateCw } from "lucide-react";
-import { useState } from "react";
+import { Check, CircleAlert, Minus, RotateCw } from "lucide-react";
+import { useEffect, useState } from "react";
 import { AGENT_LABEL, AGENTS, type AgentName } from "@/lib/agents/prompts";
 import { api, useAction } from "@/lib/client";
 import type { Detail, RunView } from "@/lib/queries";
@@ -8,25 +8,50 @@ import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Sheet } from "./ui/sheet";
+import { Spinner } from "./ui/spinner";
 
-type Step = Pick<RunView["steps"][number], "agent" | "stepNumber" | "kind" | "modelId" | "promptVersion" | "appetiteGuideVersion" | "toolCalls" | "latencyMs" | "tokenUsage"> & { error?: string | null };
+type Step = Pick<RunView["steps"][number], "agent" | "stepNumber" | "kind" | "modelId" | "promptVersion" | "appetiteGuideVersion" | "toolCalls" | "latencyMs" | "tokenUsage"> & { error?: string | null; finishReason?: string | null };
 const secs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
+const ACTIVITY: Record<AgentName, [doing: string, done: string]> = {
+  extraction: ["Reading the email and documents", "Read the email and documents"], clearance: ["Searching the policy system", "Searched the policy system"],
+  completeness: ["Checking for missing information", "Checked for missing information"], triage: ["Checking the appetite guide", "Checked the appetite guide"],
+};
+const clock = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+/** The agent at work now. One that has given its final answer hands over to the next. */
+function currentAgent(steps: Step[], first: AgentName): AgentName {
+  const last = steps.at(-1), i = AGENTS.indexOf((last?.agent as AgentName) ?? first);
+  return AGENTS[last?.finishReason === "stop" ? Math.min(i + 1, AGENTS.length - 1) : i];
+}
+/** What is happening and for how long, so a slow model does not look stuck. */
+function Progress({ steps, first, startedAt }: { steps: Step[]; first: AgentName; startedAt: string }) {
+  const [now, setNow] = useState<number | null>(null), agent = currentAgent(steps, first);
+  useEffect(() => { const tick = () => setNow(Date.now()); tick(); const id = setInterval(tick, 1000); return () => clearInterval(id); }, []);
+  const s = now == null ? 0 : Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)), done = AGENTS.slice(AGENTS.indexOf(first), AGENTS.indexOf(agent));
+  return (
+    <div className="mt-4 space-y-1.5">
+      <ol className="space-y-1.5 text-ink-3">{done.map((a) => <li key={a}>{ACTIVITY[a][1]}</li>)}</ol>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1"><Spinner className="text-source-dot" /><p role="status" className="font-medium text-ink-2">{ACTIVITY[agent][0]}</p><span className="caption tabular-nums">{clock(s)}</span></div>
+      {s >= 60 && <p className="caption">You can leave this page. The agents keep working.</p>}
+    </div>
+  );
+}
+
 /** Four agent nodes on a dotted grid. Each opens its full trace. */
-export function AgentNodes({ steps, running, flags = {} }: { steps: Step[]; running: boolean; flags?: Partial<Record<AgentName, string>> }) {
+export function AgentNodes({ steps, running, first = "extraction", flags = {} }: { steps: Step[]; running: boolean; first?: AgentName; flags?: Partial<Record<AgentName, string>> }) {
   const [open, setOpen] = useState<AgentName | null>(null);
-  const last = steps.at(-1)?.agent as AgentName | undefined, current = running ? (last ?? "extraction") : null, mine = steps.filter((s) => s.agent === open);
+  const current = running ? currentAgent(steps, first) : null, mine = steps.filter((s) => s.agent === open);
   return (
     <>
       <ol className="dotted flex flex-wrap items-center gap-2 rounded-item border border-line p-3">
         {AGENTS.map((a, i) => {
           const s = steps.filter((x) => x.agent === a), failed = !running && !!s.at(-1)?.error, busy = current === a, ms = s.reduce((n, x) => n + x.latencyMs, 0);
-          const Icon = busy ? Loader : failed ? CircleAlert : s.length ? Check : Minus;
+          const Icon = failed ? CircleAlert : s.length ? Check : Minus;
           return (
             <li key={a} className="flex items-center gap-2">
               {i > 0 && <span aria-hidden className="hidden h-px w-3 bg-line-strong 2xl:block" />}
-              <button type="button" disabled={!s.length} onClick={() => setOpen(a)} className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60", busy ? "border-ink bg-ink text-white" : failed ? "border-bad-dot/30 bg-bad-bg text-bad" : flags[a] ? "border-warn-dot/30 bg-warn-bg text-warn" : "border-line bg-white hover:border-line-strong")}>
-                <Icon aria-hidden className={cn("size-3.5", busy && "animate-spin", s.length && !busy && !failed && !flags[a] && "text-ok-dot")} />{i + 1}. {AGENT_LABEL[a]}
+              <button type="button" disabled={!s.length} onClick={() => setOpen(a)} className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors", !s.length && !busy && "opacity-60", busy ? "border-ink bg-ink text-white" : failed ? "border-bad-dot/30 bg-bad-bg text-bad" : flags[a] ? "border-warn-dot/30 bg-warn-bg text-warn" : "border-line bg-white hover:border-line-strong")}>
+                {busy ? <Spinner /> : <Icon aria-hidden className={cn("size-3.5", s.length > 0 && !failed && !flags[a] && "text-ok-dot")} />}{i + 1}. {AGENT_LABEL[a]}
                 {(flags[a] || (s.length > 0 && !busy)) && <span className="font-normal opacity-75 tabular-nums">{flags[a] ?? secs(ms)}</span>}
               </button>
             </li>
@@ -52,6 +77,8 @@ export function AgentNodes({ steps, running, flags = {} }: { steps: Step[]; runn
 
 export function PipelineStrip({ d }: { d: Detail }) {
   const { busy, run } = useAction(), running = d.status === "processing", closed = ["quoted", "declined"].includes(d.status);
+  // After a corrected value, only the last two agents run again.
+  const first: AgentName = d.run?.trigger === "field_correction" ? "completeness" : "extraction";
   const flags: Partial<Record<AgentName, string>> = running ? {} : {
     ...(d.extraction?.discrepancies.length ? { extraction: `${d.extraction.discrepancies.length} flagged` } : {}), ...(d.clearance?.status === "competing_broker" ? { clearance: "Competing broker" } : {}),
     ...(d.completeness && !d.completeness.complete ? { completeness: `${d.completeness.missing.length} missing` } : {}),
@@ -60,9 +87,10 @@ export function PipelineStrip({ d }: { d: Detail }) {
     <section aria-label="Agent pipeline" className="card p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-card font-semibold">Agent pipeline</h2>
-        {!closed && <Button size="sm" variant={d.run ? "ghost" : "primary"} dot={!d.run} disabled={!!busy || running} onClick={() => void run("process", () => api(`/api/submissions/${d.id}/process`), "The agents have started")}>{d.run && <RotateCw className="size-3.5" />}{running ? "Working" : d.run ? "Run again" : "Run agents"}</Button>}
+        {!closed && <Button size="sm" variant={d.run ? "ghost" : "primary"} dot={!d.run} loading={!!busy || running} onClick={() => void run("process", () => api(`/api/submissions/${d.id}/process`), "The agents have started")}>{d.run && !busy && !running && <RotateCw className="size-3.5" />}{busy ? "Starting" : running ? "Working" : d.run ? "Run again" : "Run agents"}</Button>}
       </div>
-      <AgentNodes steps={d.run?.steps ?? []} running={running} flags={flags} />
+      <AgentNodes steps={d.run?.steps ?? []} running={running} first={first} flags={flags} />
+      {running && d.run && <Progress steps={d.run.steps} first={first} startedAt={d.run.startedAt} />}
       {d.status === "failed" && d.run?.error && <p role="alert" className="mt-3 rounded-control bg-bad-bg px-3 py-2 text-bad">The run stopped: {d.run.error}</p>}
       {!d.run && <p className="mt-3 text-ink-2">The agents have not read this submission yet.</p>}
     </section>

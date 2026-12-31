@@ -62,7 +62,7 @@ function NewSubmission() {
             <ul className="mt-2 space-y-1.5">{files.map((f) => <li key={f.name} className="flex items-center justify-between rounded-control bg-subtle py-1 pl-3 pr-1"><span className="truncate">{f.name}</span><Button variant="ghost" size="icon" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((o) => o !== f))}><X className="size-3.5" /></Button></li>)}</ul>
             <p className="caption mt-2">Need test files? Download a sample <a className="underline" href="/samples/kessler-machine-shop/Kessler_Application.pdf" download>application</a>, <a className="underline" href="/samples/kessler-machine-shop/Kessler_SOV.xlsx" download>schedule</a> and <a className="underline" href="/samples/kessler-machine-shop/Kessler_Loss_Runs.pdf" download>loss runs</a>.</p>
           </div>
-          <Button type="submit" variant="primary" dot disabled={!!busy} className="w-full">{busy ? "Sending" : "Send to inbox"}</Button>
+          <Button type="submit" variant="primary" dot loading={!!busy} className="w-full">{busy ? "Sending" : "Send to inbox"}</Button>
         </form>
       </Sheet>
     </>

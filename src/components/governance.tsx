@@ -2,7 +2,7 @@
 import { Check, Dices, Download, FileText, Printer, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { AGENT_LABEL, type AgentName } from "@/lib/agents/prompts";
 import { api, useAction, useLive } from "@/lib/client";
 import type { GovernanceData, SubmissionRow } from "@/lib/queries";
@@ -12,6 +12,7 @@ import { AuditPacket } from "./audit-packet";
 import { Badge, StatusBadge, type Tone } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/fields";
+import { LinkSpinner, Spinner } from "./ui/spinner";
 
 const TABS = [["audit", "Random file audit"], ["evals", "Agent evals"], ["changes", "Change approvals"]] as const;
 type P = { g: GovernanceData; rows: SubmissionRow[]; role: Role; tab: string; record?: string; submission?: string };
@@ -19,23 +20,24 @@ export function Governance(p: P) {
   const tab = TABS.some(([t]) => t === p.tab) ? p.tab : "audit";
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3"><h1 className="display text-title-lg">Audit &amp; Evals</h1><nav aria-label="Sections" className="flex gap-1 rounded-full border border-white/80 bg-white/60 p-1">{TABS.map(([t, l]) => <Link key={t} href={`/governance?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold", t === tab ? "bg-ink text-white" : "text-ink-2 hover:bg-white")}>{l}</Link>)}</nav></div>
+      <div className="flex flex-wrap items-end justify-between gap-3"><h1 className="display text-title-lg">Audit &amp; Evals</h1><nav aria-label="Sections" className="flex gap-1 rounded-full border border-white/80 bg-white/60 p-1">{TABS.map(([t, l]) => <Link key={t} href={`/governance?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={cn("relative rounded-full px-5 py-1.5 text-xs font-semibold", t === tab ? "bg-ink text-white" : "text-ink-2 hover:bg-white")}>{l}<LinkSpinner className="absolute right-1 top-2 size-3" /></Link>)}</nav></div>
       {tab === "audit" ? <Audit {...p} /> : tab === "evals" ? <Evals {...p} /> : <Changes {...p} />}
     </div>
   );
 }
 function Audit({ g, rows, record, submission }: P) {
-  const router = useRouter(), go = (id: string) => router.push(`/governance?tab=audit&submission=${id}`, { scroll: false });
+  const router = useRouter(), [pending, start] = useTransition(), [opening, setOpening] = useState<string | null>(null);
+  const go = (next: string) => { setOpening(next); start(() => router.push(`/governance?tab=audit&submission=${next}`, { scroll: false })); };
   const rec = record ? g.records.find((r) => r.id === record) : g.records.find((r) => r.submissionId === submission) ?? (submission ? undefined : g.records[0]);
   const id = rec?.submissionId ?? submission ?? rows[0]?.id, row = rows.find((r) => r.id === id), mine = g.records.filter((r) => r.submissionId === id), events = g.events.filter((e) => e.submissionId === id);
   function random() { const pool = g.records.length ? [...new Set(g.records.map((r) => r.submissionId))] : rows.map((r) => r.id), other = pool.filter((x) => x !== id), from = other.length ? other : pool; if (from.length) go(from[Math.floor(Math.random() * from.length)]); }
   return (
     <div className="layout-split">
       <aside className="glass p-4">
-        <Button variant="primary" className="mb-3 w-full" onClick={random}><Dices className="size-4" />Pick a random file</Button>
-        <ul className="space-y-1.5">{rows.map((r) => { const n = g.records.filter((x) => x.submissionId === r.id).length; return <li key={r.id}><button type="button" aria-pressed={r.id === id} onClick={() => go(r.id)} className={cn("w-full rounded-item border bg-white px-3 py-2.5 text-left", r.id === id ? "border-ink" : "border-line hover:border-line-strong")}><span className="block truncate font-semibold">{r.insuredName}</span><span className="caption">{r.ref}. {n ? `${n} decision record${n > 1 ? "s" : ""}` : "No decision yet"}</span></button></li>; })}</ul>
+        <Button variant="primary" className="mb-3 w-full" loading={pending} onClick={random}>{!pending && <Dices className="size-4" />}Pick a random file</Button>
+        <ul className="space-y-1.5">{rows.map((r) => { const n = g.records.filter((x) => x.submissionId === r.id).length; return <li key={r.id}><button type="button" aria-pressed={r.id === id} onClick={() => go(r.id)} className={cn("w-full rounded-item border bg-white px-3 py-2.5 text-left", r.id === id ? "border-ink" : "border-line hover:border-line-strong")}><span className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{r.insuredName}</span>{pending && opening === r.id && <Spinner className="text-ink-3" />}</span><span className="caption">{r.ref}. {n ? `${n} decision record${n > 1 ? "s" : ""}` : "No decision yet"}</span></button></li>; })}</ul>
       </aside>
-      <div className="min-w-0 space-y-4">
+      <div aria-busy={pending} className={cn("min-w-0 space-y-4 transition-opacity", pending && "opacity-60")}>
         <section className="card p-5 sm:p-6">
           {rec ? <><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
             <div className="flex flex-wrap gap-1">{mine.map((r) => <Link key={r.id} scroll={false} href={`/governance?tab=audit&record=${r.id}`} className={cn("rounded-full px-3 py-1.5 text-micro font-semibold", r.id === rec.id ? "bg-ink text-white" : "bg-subtle text-ink-2")}>Record {r.seq}</Link>)}</div>
@@ -57,12 +59,12 @@ function Evals({ g, role }: P) {
     <div className="space-y-4">
       <section className="glass p-5">
         <div className="flex flex-wrap items-start justify-between gap-4"><p className="max-w-prose text-ink-2">Runs the live agents, with the active prompts and guide, on {g.cases.length} submissions whose correct answers are known. A case passes only when every check passes.</p>
-          <div className="text-right"><Button variant="primary" dot disabled={!can || !!busy || running} onClick={() => void run("evals", () => api("/api/evals/run"), "Evaluation started")}>{running ? `Running, ${last.done} of ${last.total}` : "Run Evals"}</Button>{!can && <p className="caption mt-1.5">Compliance and the CUO can run evals.</p>}</div></div>
+          <div className="text-right"><Button variant="primary" dot loading={!!busy || running} disabled={!can} onClick={() => void run("evals", () => api("/api/evals/run"), "Evaluation started")}>{running ? `Running, ${last.done} of ${last.total}` : "Run Evals"}</Button>{!can && <p className="caption mt-1.5">Compliance and the CUO can run evals.</p>}</div></div>
         {last && <dl className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">{[["Cases passed", `${last.passed} of ${last.total}`], ["Extraction accuracy", mean((r) => r.extractionAccuracy)], ["Sources verified", mean((r) => r.provenanceRate)], ["Model", last.modelId], ["Guide", last.guideVersion]].map(([k, v]) => <div key={k} className="card p-3.5"><dt className="caption">{k}</dt><dd className="mt-1 break-words text-card font-semibold tabular-nums">{v}</dd></div>)}</dl>}
       </section>
       <section className="card overflow-hidden">
         {g.cases.map((c) => { const r = g.results.find((x) => x.caseId === c.id), bad = r?.checks.filter((k) => !k.pass) ?? []; return (
-          <details key={c.id} className="border-b border-line last:border-0"><summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-50"><span className="cite w-12 text-ink-3">{c.id}</span><span className="flex-1 font-medium">{c.name}</span>{r && !r.error && <span className="text-ink-3 tabular-nums">{r.checks.length - bad.length} of {r.checks.length} checks, {(r.latencyMs / 1000).toFixed(0)} s</span>}{r ? <Badge tone={r.pass ? "ok" : "bad"}>{r.error ? "Error" : r.pass ? "Pass" : "Fail"}</Badge> : <Badge>{running ? "Waiting" : "Not run"}</Badge>}</summary>
+          <details key={c.id} className="border-b border-line last:border-0"><summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-50"><span className="cite w-12 text-ink-3">{c.id}</span><span className="flex-1 font-medium">{c.name}</span>{r && !r.error && <span className="text-ink-3 tabular-nums">{r.checks.length - bad.length} of {r.checks.length} checks, {(r.latencyMs / 1000).toFixed(0)} s</span>}{r ? <Badge tone={r.pass ? "ok" : "bad"}>{r.error ? "Error" : r.pass ? "Pass" : "Fail"}</Badge> : running && c.id === g.cases.find((k) => !g.results.some((y) => y.caseId === k.id))?.id ? <Badge tone="source" dot={false}><Spinner className="size-3" />Running</Badge> : <Badge>{running ? "Waiting" : "Not run"}</Badge>}</summary>
             <div className="overflow-x-auto bg-subtle px-4 py-3">{r?.error ? <p className="text-bad">{r.error}</p> : !r ? <p className="text-ink-3">No result yet.</p> : <table className="w-full text-left text-xs"><thead><tr>{["Check", "Expected", "Agents returned", "Result"].map((h) => <th key={h} scope="col" className="caption py-1.5 pr-4">{h}</th>)}</tr></thead><tbody>{r.checks.map((k) => <tr key={k.name} className={cn("border-t border-line", !k.pass && "text-bad")}><td className="py-1.5 pr-4 font-medium">{k.name}</td><td className="py-1.5 pr-4">{k.expected}</td><td className="py-1.5 pr-4">{k.actual}</td><td className="py-1.5">{k.pass ? <Check aria-label="Pass" className="size-3.5 text-ok" /> : <X aria-label="Fail" className="size-3.5" />}</td></tr>)}</tbody></table>}</div>
           </details>); })}
       </section>
@@ -90,7 +92,7 @@ function Draft({ d, role, runs }: { d: { kind: "guide" | "prompt"; id: string; n
     <article className="card p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-card font-semibold">{d.name}</h3><Badge tone="warn">Draft</Badge></div><p className="mt-1 text-ink-2">{d.changeSummary}</p><p className="caption mt-1">By {d.author}, {fmtDate(d.createdAt)}. {last ? `Latest eval of the active version: ${last.passed} of ${last.total} passed.` : "No eval has been run yet."}</p>
       <div className="mt-2 text-ink-2">{d.pdfPath && <a className="underline" href={d.pdfPath} target="_blank" rel="noreferrer">Read the draft guide</a>}{d.body && <PromptText body={d.body} />}</div>
       <Textarea className="mt-3" rows={2} aria-label={`Approval note for ${d.name}`} placeholder="Why this change is safe to use" value={note} onChange={(e) => setNote(e.target.value)} disabled={!can} />
-      <div className="mt-2 flex items-center justify-end gap-2">{!can && <p className="caption mr-auto">Compliance or the CUO approves changes.</p>}<Button size="sm" disabled={!can || !!busy || note.trim().length < 10} onClick={() => act("reject")}>Reject</Button><Button size="sm" variant="primary" dot disabled={!can || !!busy || note.trim().length < 10} onClick={() => act("approve")}>Approve</Button></div></article>
+      <div className="mt-2 flex items-center justify-end gap-2">{!can && <p className="caption mr-auto">Compliance or the CUO approves changes.</p>}<Button size="sm" loading={busy === "reject"} disabled={!can || !!busy || note.trim().length < 10} onClick={() => act("reject")}>Reject</Button><Button size="sm" variant="primary" dot loading={busy === "approve"} disabled={!can || !!busy || note.trim().length < 10} onClick={() => act("approve")}>Approve</Button></div></article>
   );
 }
 function Versions({ title, rows }: { title: string; rows: { key: string; name: string; status: string; changeSummary: string; author: string; createdAt: string; extra: React.ReactNode }[] }) {

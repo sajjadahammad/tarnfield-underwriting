@@ -15,6 +15,7 @@ import { Badge, DecisionBadge, StartBadge, StatusBadge, TierBadge, type Tone } f
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/fields";
 import { Sheet } from "./ui/sheet";
+import { Skeleton, SkeletonText } from "./ui/skeleton";
 
 const GUIDE = "guide";
 export function Workbench({ d, role, guidePdf }: { d: Detail; role: Role; guidePdf: string | null }) {
@@ -30,6 +31,7 @@ export function Workbench({ d, role, guidePdf }: { d: Detail; role: Role; guideP
             <PipelineStrip d={d} />
             {d.status === "assistant_review" && <ReviewFlags d={d} role={role} />}
             <Alerts d={d} />
+            {!d.extraction && d.status === "processing" && <PendingCards />}
             {d.extraction && <><FieldsCard d={d} role={role} /><Schedule d={d} /><Claims d={d} /></>}
             <div className="grid gap-4 md:grid-cols-2"><ClearanceCard d={d} /><SyncCard d={d} role={role} /></div>
             <section className="glass p-4"><h2 className="display mb-3 text-title-sm">Broker thread</h2><EmailThread key={d.emails.length} d={d} role={role} /></section>
@@ -41,6 +43,8 @@ export function Workbench({ d, role, guidePdf }: { d: Detail; role: Role; guideP
     </SourceProvider>
   );
 }
+/** Holds the place of the results while the first run is still reading. */
+const PendingCards = () => <>{["Extracted details", "Schedule of values"].map((t) => <section key={t} aria-busy="true" className="card p-5"><h2 className="mb-4 text-card font-semibold">{t}</h2><SkeletonText lines={5} /></section>)}</>;
 function Header({ d }: { d: Detail }) {
   return (
     <header className="glass p-5">
@@ -49,8 +53,8 @@ function Header({ d }: { d: Detail }) {
         <div><h1 className="display text-title-lg">{d.insuredName}</h1><p className="mt-1.5 text-ink-2">{d.brokerFirm} <span className="cite ml-2 text-ink-3">{d.ref}{d.policySystemId && ` · ${d.policySystemId}`}</span></p></div>
         <dl className="flex flex-wrap items-end gap-x-7 gap-y-3">
           <Stat k="Policy start"><span className="tabular-nums">{fmtDate(d.policyStartDate)}</span><StartBadge days={d.days} /></Stat>
-          <Stat k="Total insured value"><span className="tabular-nums">{money(d.tiv)}</span>{d.authorityTier && <TierBadge tier={d.authorityTier} />}</Stat>
-          <Stat k="Agent recommendation">{d.triage ? <DecisionBadge d={d.triage.recommendation} /> : "—"}</Stat>
+          <Stat k="Total insured value"><span className="tabular-nums">{d.tiv == null && d.status === "processing" ? <Skeleton className="h-4 w-24" /> : money(d.tiv)}</span>{d.authorityTier && <TierBadge tier={d.authorityTier} />}</Stat>
+          <Stat k="Agent recommendation">{d.triage ? <DecisionBadge d={d.triage.recommendation} /> : d.status === "processing" ? <Skeleton className="h-4 w-20" /> : "—"}</Stat>
           <Stat k="Status"><StatusBadge s={d.status} /></Stat>
         </dl>
       </div>
@@ -85,7 +89,7 @@ function ReviewFlags({ d, role }: { d: Detail; role: Role }) {
     <section className="rounded-card border border-warn-dot/40 bg-warn-bg p-4 text-warn">
       <h2 className="text-card font-semibold">Check these values before hand-off</h2>
       <ul className="mt-1 list-disc pl-5">{d.completeness?.reviewFlags.map((f) => <li key={f}>{f}</li>)}</ul>
-      <Button className="mt-3" variant="primary" dot disabled={role !== "assistant" || !!busy} onClick={() => void run("handoff", () => api(`/api/submissions/${d.id}/handoff`), "Handed to the underwriter")}>Confirm and hand off</Button>
+      <Button className="mt-3" variant="primary" dot loading={!!busy} disabled={role !== "assistant"} onClick={() => void run("handoff", () => api(`/api/submissions/${d.id}/handoff`), "Handed to the underwriter")}>Confirm and hand off</Button>
       {role !== "assistant" && <p className="mt-2 text-xs">Only an assistant can confirm these.</p>}
     </section>
   );
@@ -131,7 +135,7 @@ function CorrectForm({ id, f, done }: { id: string; f: ExtractedField; done: () 
     <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await run("fix", () => api(`/api/submissions/${id}/fields`, { method: "PATCH", json: { key: f.key, value, reason } }), "Corrected. The agents are checking the file again.")) done(); }}>
       <Field label={FIELD_LABEL[f.key]}><Input value={value} onChange={(e) => setValue(e.target.value)} required /></Field>
       <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} placeholder="Broker confirmed by phone" /></Field>
-      <Button type="submit" variant="primary" dot disabled={!!busy || value === f.value}>Save correction</Button>
+      <Button type="submit" variant="primary" dot loading={!!busy} disabled={value === f.value}>{busy ? "Saving" : "Save correction"}</Button>
     </form>
   );
 }

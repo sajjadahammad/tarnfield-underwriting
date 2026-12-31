@@ -6,22 +6,24 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 import { Button } from "./ui/button";
+import { Spinner } from "./ui/spinner";
 import { Field, Input } from "./ui/fields";
 import { Sheet } from "./ui/sheet";
 
 const ITEM = "flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-ui outline-none data-highlighted:bg-subtle";
 export function UserMenu({ user }: { user: { name: string; email: string; role: Role } }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [leaving, setLeaving] = useState(false);
   async function signOut() {
+    setLeaving(true);
     const r = await authClient.signOut().catch(() => null);
-    if (!r || r.error) return void toast.error("You are still signed in. Try again.");
+    if (!r || r.error) { setLeaving(false); return void toast.error("You are still signed in. Try again."); }
     window.location.assign("/login");
   }
   return (
     <>
       <DropdownMenu.Root>
-        <DropdownMenu.Trigger className="flex items-center gap-2 rounded-full border border-white/80 bg-white/70 py-1.5 pl-3.5 pr-3 text-ui font-medium hover:bg-white">
-          {user.name}<span className="hidden text-ink-3 sm:inline">{ROLE_LABEL[user.role]}</span><ChevronDown aria-hidden className="size-3.5 text-ink-3" />
+        <DropdownMenu.Trigger disabled={leaving} aria-busy={leaving || undefined} className="flex items-center gap-2 rounded-full border border-white/80 bg-white/70 py-1.5 pl-3.5 pr-3 text-ui font-medium hover:bg-white">
+          {leaving ? "Signing out" : <>{user.name}<span className="hidden text-ink-3 sm:inline">{ROLE_LABEL[user.role]}</span></>}{leaving ? <Spinner /> : <ChevronDown aria-hidden className="size-3.5 text-ink-3" />}
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-64 rounded-card border border-line bg-white p-1.5 shadow-lg">
@@ -53,7 +55,7 @@ function PasswordForm({ done }: { done: () => void }) {
       <Field label="New password" hint="At least 12 characters."><Input name="new" type="password" autoComplete="new-password" minLength={12} required /></Field>
       <Field label="New password again"><Input name="again" type="password" autoComplete="new-password" minLength={12} required /></Field>
       {error && <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-bad">{error}</p>}
-      <Button type="submit" variant="primary" dot disabled={busy}>Save password</Button>
+      <Button type="submit" variant="primary" dot loading={busy}>{busy ? "Saving" : "Save password"}</Button>
     </form>
   );
 }
