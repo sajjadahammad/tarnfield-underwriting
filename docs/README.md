@@ -20,7 +20,7 @@ Tarnfield Commercial Insurance is fictional, and so are all people, brokers, ins
 
 ## Run it locally
 
-You need Node 20.9 or later and an API key for Anthropic, OpenAI, Google or Mistral.
+You need Node 20.9 or later and an API key for Anthropic, OpenAI, Google or Mistral, or a model running on your own computer.
 
 ```bash
 npm install
@@ -42,6 +42,25 @@ npm run agents:process
 ```
 
 To use Neon, Supabase or your own Postgres 14+, set `DATABASE_URL` and skip `db:local`. There is also a `docker-compose.yml`.
+
+### Use your own key
+
+Anyone signed in can open the account menu, choose **AI model** and enter their own Anthropic, OpenAI, Google or Mistral key. The app tests the key, then uses it for every run that person starts, evals included.
+
+- The key is encrypted (AES-256-GCM) into a cookie that page scripts cannot read and that works only for that account. It is never written to the database, the audit record or the logs.
+- Signing out removes it, and so does **Remove key**. Otherwise it lasts 30 days. Changing `BETTER_AUTH_SECRET` also makes saved keys unreadable.
+- These runs do not count towards `MAX_AGENT_RUNS_PER_DAY`. The audit record shows the provider and model used, and adding or removing a key is logged without the key itself.
+- Email that arrives through the mail webhook has no signed-in person, so it uses the server's key.
+
+### Use a free model on your own computer
+
+Any server with an OpenAI-compatible chat API works, such as MLX, Ollama or LM Studio. With [mlx-vlm](https://github.com/Blaizzy/mlx-vlm) on a Mac:
+
+```bash
+mlx_vlm.server --host 127.0.0.1 --port 8080 --model mlx-community/Qwen3.5-4B-MLX-4bit
+```
+
+Then set `LLM_PROVIDER=local`, `LLM_TIMEOUT_SECONDS=600` and, if the address differs, `LOCAL_LLM_BASE_URL`. Small models make more mistakes than hosted ones, so check the eval results before relying on one. A deployed site cannot reach a model on your computer.
 
 **No API key yet?** `LLM_PROVIDER=test-double npm run dev` runs the product with scripted agent replies. It exists for testing: the app shows a banner while it is on, and it refuses to run in production.
 
@@ -110,7 +129,7 @@ flowchart LR
   pages --> api
   receive --> pipeline
   api --> pipeline
-  pipeline --> llm["Model provider<br/>Anthropic, OpenAI, Google or Mistral"]
+  pipeline --> llm["Model provider<br/>Anthropic, OpenAI, Google, Mistral or local"]
   pipeline --> policy
   api --> policy
   app --> db[("Postgres")]
@@ -262,8 +281,9 @@ Agent runs continue after the response is sent and may use up to 300 seconds, so
 | `BETTER_AUTH_SECRET`                                                                        | Yes           | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                                   |
 | `BETTER_AUTH_URL`                                                                           | Custom domain | The public address of the app                                                                              |
 | `DEMO_PASSWORD`                                                                             | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process` |
-| `LLM_PROVIDER`                                                                              | Yes           | `anthropic`, `openai`, `google` or `mistral`                                                               |
+| `LLM_PROVIDER`                                                                              | Yes           | `anthropic`, `openai`, `google`, `mistral` or `local`                                                      |
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `MISTRAL_API_KEY` | One of them   | The key for the chosen provider                                                                            |
+| `LOCAL_LLM_BASE_URL`                                                                        | No            | Address of the local model server when `LLM_PROVIDER=local`. Default `http://127.0.0.1:8080/v1`            |
 | `LLM_MODEL`                                                                                 | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-carbon`, `mistral-medium-2604`                       |
 | `LLM_EFFORT`                                                                                | No            | `low`, `medium` (default) or `high`. On Mistral, `low` turns reasoning off and the others turn it on       |
 | `LLM_TIMEOUT_SECONDS`                                                                       | No            | Longest one agent may take, retries included. Default 150. Vercel still ends a whole run at 300 seconds    |
