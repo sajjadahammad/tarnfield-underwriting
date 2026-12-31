@@ -4,13 +4,18 @@ import { db, t } from "@/db";
 import type { TokenUsage, ToolCallLog } from "@/db/schema";
 import type { Guide } from "@/lib/guide/types";
 import type { PolicyClient } from "@/lib/policy/client";
+import type { OwnKey } from "@/lib/own-key";
 import { agentTimeoutMs, getModel } from "./provider";
 import type { AgentName } from "./prompts";
 
 export type AgentContext = {
   runId: string; guide: Guide; policy: PolicyClient;
+  /** Set when the person who started the run uses their own provider key. */
+  own?: OwnKey;
   prompts: Record<AgentName, { version: string; body: string }>;
 };
+/** Some providers repeat the key in their error text. It must never be stored. */
+export const withoutKey = (text: string, own?: OwnKey) => (own ? text.replaceAll(own.key, "[key]") : text);
 const NO_TOKENS: TokenUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
 const clip = (v: unknown, max = 6000): unknown => {
   const s = JSON.stringify(v ?? null);
@@ -33,7 +38,7 @@ export async function logRules(ctx: AgentContext, agent: AgentName, o: { output:
 export async function runAgent<S extends z.ZodType>(ctx: AgentContext, o: {
   agent: AgentName; prompt: string; schema: S; tools: ToolSet; maxSteps?: number;
 }): Promise<z.infer<S>> {
-  const { model, modelId, providerOptions } = await getModel();
+  const { model, modelId, providerOptions } = await getModel(ctx.own);
   const prompt = ctx.prompts[o.agent];
   const base = { runId: ctx.runId, agent: o.agent, kind: "llm" as const, modelId, promptVersion: prompt.version, appetiteGuideVersion: ctx.guide.version };
 
@@ -60,7 +65,7 @@ export async function runAgent<S extends z.ZodType>(ctx: AgentContext, o: {
       const invalid = NoObjectGeneratedError.isInstance(e) || NoOutputGeneratedError.isInstance(e);
       await db.insert(t.agentSteps).values({
         ...base, stepNumber: step, latencyMs: Math.round(performance.now() - started), tokenUsage: NO_TOKENS, finishReason: "error",
-        error: `${(e as Error).name}: ${(e as Error).message}`.slice(0, 1000),
+        error: withoutKey(`${(e as Error).name}: ${(e as Error).message}`, ctx.own).slice(0, 1000),
       });
       // A reply that misses the schema is worth one fresh attempt. Provider errors already had their retries.
       if (invalid && attempt < 2) continue;

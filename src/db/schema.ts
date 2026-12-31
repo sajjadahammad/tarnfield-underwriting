@@ -83,6 +83,8 @@ export const agentRuns = pgTable("agent_runs", {
   submissionId: uuid("submission_id").references(() => submissions.id),
   evalRunId: uuid("eval_run_id"),
   trigger: text("trigger").notNull(),
+  /** True when the person who started it used their own provider key. */
+  ownKey: boolean("own_key").notNull().default(false),
   status: text("status").$type<"running" | "completed" | "failed">().notNull().default("running"),
   error: text("error"), startedAt: at("started_at").notNull().defaultNow(), finishedAt: at("finished_at"),
 }, (t) => [index("agent_runs_submission_idx").on(t.submissionId)]);

@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { receiveEmail, type InboundEmail } from "@/lib/intake";
+import { currentOwnKey } from "@/lib/own-key";
 import { assertCapacity, executeRun, startRun } from "@/lib/pipeline";
 import { handler, HttpError, requireSession, sameSecret } from "@/lib/server-utils";
 
@@ -32,9 +33,10 @@ export const POST = handler(async (req: Request) => {
   // Mail is never lost: if the agents cannot run now, the submission waits in the inbox.
   let problem: string | null = null;
   try {
-    await assertCapacity();
-    const runId = await startRun(r.submissionId, r.matched ? "broker_reply" : "new_email");
-    after(() => executeRun(runId, r.submissionId));
+    const own = await currentOwnKey();
+    await assertCapacity(own);
+    const runId = await startRun(r.submissionId, r.matched ? "broker_reply" : "new_email", own);
+    after(() => executeRun(runId, r.submissionId, own));
   } catch (e) { if (!(e instanceof HttpError)) throw e; problem = e.message; }
   return Response.json({ data: { ...r, processing: !problem, problem } }, { status: 202 });
 }, { open: true });

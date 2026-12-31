@@ -6,8 +6,9 @@ import { completenessAgent, type Draft } from "./agents/completeness";
 import { extractionAgent, reconcile } from "./agents/extraction";
 import { agentTimeoutMs, providerStatus } from "./agents/provider";
 import type { AgentName } from "./agents/prompts";
-import type { AgentContext } from "./agents/runtime";
+import { withoutKey, type AgentContext } from "./agents/runtime";
 import { triageAgent } from "./agents/triage";
+import type { OwnKey } from "./own-key";
 import type { SourceDoc } from "./parsing/types";
 import { HttpPolicyClient, type PolicyClient } from "./policy/client";
 import { HttpError, logEvent } from "./server-utils";
@@ -34,17 +35,19 @@ export async function loadDocs(submissionId: string): Promise<SourceDoc[]> {
   return rows.map((d) => ({ id: d.id, filename: d.filename, parsed: d.parsed, receivedOrder: 1 + rows.filter((o) => o.createdAt < d.createdAt).length }));
 }
 
-export async function assertCapacity() {
-  const p = providerStatus();
+export async function assertCapacity(own?: OwnKey) {
+  const p = providerStatus(own);
   if (!p.ready) throw new HttpError(503, p.problem!);
+  // The limit protects the server's bill. People on their own key pay for their own runs.
+  if (own) return;
   const max = Number(process.env.MAX_AGENT_RUNS_PER_DAY || 200);
-  const [{ n }] = await db.select({ n: count() }).from(t.agentRuns).where(gt(t.agentRuns.startedAt, new Date(Date.now() - 864e5)));
+  const [{ n }] = await db.select({ n: count() }).from(t.agentRuns).where(and(eq(t.agentRuns.ownKey, false), gt(t.agentRuns.startedAt, new Date(Date.now() - 864e5))));
   if (n >= max) throw new HttpError(429, `The daily limit of ${max} agent runs has been reached. Try again tomorrow or raise MAX_AGENT_RUNS_PER_DAY.`);
 }
 
 /** Claims the submission and creates the run. Call `executeRun` afterwards, usually inside `after()`. */
-export async function startRun(submissionId: string, trigger: string): Promise<string> {
-  await assertCapacity();
+export async function startRun(submissionId: string, trigger: string, own?: OwnKey): Promise<string> {
+  await assertCapacity(own);
   return db.transaction(async (tx) => {
     const [s] = await tx.select({ status: t.submissions.status }).from(t.submissions).where(eq(t.submissions.id, submissionId)).for("update");
     if (!s) throw new HttpError(404, "Submission not found.");
@@ -55,7 +58,7 @@ export async function startRun(submissionId: string, trigger: string): Promise<s
       await tx.update(t.agentRuns).set({ status: "failed", error: "The run stopped before it finished.", finishedAt: new Date() }).where(and(eq(t.agentRuns.submissionId, submissionId), eq(t.agentRuns.status, "running")));
     }
     await tx.update(t.submissions).set({ status: "processing" }).where(eq(t.submissions.id, submissionId));
-    const [run] = await tx.insert(t.agentRuns).values({ submissionId, trigger }).returning({ id: t.agentRuns.id });
+    const [run] = await tx.insert(t.agentRuns).values({ submissionId, trigger, ownKey: !!own }).returning({ id: t.agentRuns.id });
     return run.id;
   });
 }
@@ -88,10 +91,10 @@ function keepCorrections(next: Extraction, prev: Extraction | null): Extraction 
 const columns = (x: Extraction) => ({ insuredName: field(x, "insured_name")?.value, brokerFirm: field(x, "broker_firm")?.value, policyStartDate: field(x, "policy_start_date")?.value ?? null, tiv: x.tiv });
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-export async function executeRun(runId: string, submissionId: string, from: Stage = "extraction", policy: PolicyClient = new HttpPolicyClient()): Promise<void> {
+export async function executeRun(runId: string, submissionId: string, own?: OwnKey, from: Stage = "extraction", policy: PolicyClient = new HttpPolicyClient()): Promise<void> {
   try {
     const [[s], cfg, docs] = await Promise.all([db.select().from(t.submissions).where(eq(t.submissions.id, submissionId)), activeConfig(), loadDocs(submissionId)]);
-    const ctx: AgentContext = { runId, policy, ...cfg };
+    const ctx: AgentContext = { runId, policy, own, ...cfg };
     const prior = from === "completeness" && s.extraction && s.clearance && s.policySystemId ? { extraction: s.extraction, clearance: s.clearance, policySystemId: s.policySystemId } : undefined;
     const r = await runAgents(ctx, s, docs, {
       prior,
@@ -115,9 +118,9 @@ export async function executeRun(runId: string, submissionId: string, from: Stag
       await logEvent({ submissionId, actor: "Agent pipeline", role: "agent", action: "pipeline.completed", detail: { runId, status, recommendation: r.triage.recommendation, guideVersion: r.triage.guideVersion } }, tx);
     });
   } catch (e) {
-    console.error("Pipeline failed", e);
+    console.error("Pipeline failed", own ? withoutKey(String(e), own) : e);
     const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e;
-    const error = cause instanceof Error ? cause.message : String(cause);
+    const error = withoutKey(cause instanceof Error ? cause.message : String(cause), own);
     await db.update(t.agentRuns).set({ status: "failed", error: error.slice(0, 1000), finishedAt: new Date() }).where(eq(t.agentRuns.id, runId));
     await db.update(t.submissions).set({ status: "failed" }).where(eq(t.submissions.id, submissionId));
     await logEvent({ submissionId, actor: "Agent pipeline", role: "agent", action: "pipeline.failed", detail: { runId, error: error.slice(0, 500) } });

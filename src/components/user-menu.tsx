@@ -1,18 +1,20 @@
 "use client";
-import { ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Sparkles } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { providerInfo, type OwnKeyView } from "@/lib/models";
 import { ROLE_LABEL, type Role } from "@/lib/types";
+import { OwnKeySheet } from "./own-key";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/spinner";
 import { Field, Input } from "./ui/fields";
 import { Sheet } from "./ui/sheet";
 
 const ITEM = "flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-ui outline-none data-highlighted:bg-subtle";
-export function UserMenu({ user }: { user: { name: string; email: string; role: Role } }) {
-  const [open, setOpen] = useState(false), [leaving, setLeaving] = useState(false);
+export function UserMenu({ user, ownKey, serverModel }: { user: { name: string; email: string; role: Role }; ownKey: OwnKeyView | null; serverModel: string | null }) {
+  const [open, setOpen] = useState(false), [keyOpen, setKeyOpen] = useState(false), [leaving, setLeaving] = useState(false);
   async function signOut() {
     setLeaving(true);
     const r = await authClient.signOut().catch(() => null);
@@ -28,11 +30,13 @@ export function UserMenu({ user }: { user: { name: string; email: string; role: 
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-64 rounded-card border border-line bg-white p-1.5 shadow-lg">
             <p className="px-3 pb-2 pt-2"><span className="block font-semibold">{ROLE_LABEL[user.role]}</span><span className="caption break-all">{user.email}</span></p>
+            <DropdownMenu.Item onSelect={() => setKeyOpen(true)} className={ITEM}><Sparkles aria-hidden className="size-4 shrink-0" /><span className="min-w-0">AI model<span className="caption block truncate">{ownKey ? `${providerInfo(ownKey.provider).label}, your key` : (serverModel ?? "Not set up")}</span></span></DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => setOpen(true)} className={ITEM}><KeyRound aria-hidden className="size-4" />Change password</DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => void signOut()} className={ITEM}><LogOut aria-hidden className="size-4" />Sign out</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
+      <OwnKeySheet open={keyOpen} onOpenChange={setKeyOpen} saved={ownKey} />
       <Sheet open={open} onOpenChange={setOpen} title="Change password" description="This signs you out on your other devices."><PasswordForm done={() => setOpen(false)} /></Sheet>
     </>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE "agent_runs" ADD COLUMN "own_key" boolean DEFAULT false NOT NULL;

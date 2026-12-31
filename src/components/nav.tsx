@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, useAction } from "@/lib/client";
+import type { OwnKeyView } from "@/lib/models";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -17,7 +18,7 @@ const TABS = [["/inbox", "Inbox"], ["/queue", "Queue"], ["/policy-system", "Poli
 export function Mark() {
   return <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-ink text-white"><svg viewBox="0 0 28 28" className="size-7"><path d="M7 9h14M14 9v11M9.5 20h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>;
 }
-export function TopNav({ user }: { user: { name: string; email: string; role: Role } }) {
+export function TopNav({ user, ownKey, serverModel }: { user: { name: string; email: string; role: Role }; ownKey: OwnKeyView | null; serverModel: string | null }) {
   const path = usePathname(), active = path.startsWith("/submissions") ? "/queue" : path;
   return (
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-canvas/60 px-4 py-3 backdrop-blur-xl sm:px-6">
@@ -28,7 +29,7 @@ export function TopNav({ user }: { user: { name: string; email: string; role: Ro
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-ui font-medium transition-colors", on ? "bg-ink text-white" : "text-ink-2 hover:bg-white")}>{label}</Link>;
         })}
       </nav>
-      <div className="flex items-center gap-2"><UserMenu user={user} /><NewSubmission /></div>
+      <div className="flex items-center gap-2"><UserMenu user={user} ownKey={ownKey} serverModel={serverModel} /><NewSubmission /></div>
     </header>
   );
 }

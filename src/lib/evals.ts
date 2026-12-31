@@ -4,8 +4,10 @@ import path from "node:path";
 import { db, t } from "@/db";
 import type { EvalCheck, EvalExpected } from "@/db/schema";
 import { providerStatus } from "./agents/provider";
+import { withoutKey } from "./agents/runtime";
 import { activeConfig, assertCapacity, runAgents, type PipelineResult } from "./pipeline";
 import { parseDocument } from "./parsing/parse";
+import type { OwnKey } from "./own-key";
 import type { SourceDoc } from "./parsing/types";
 import { MemoryPolicyClient } from "./policy/client";
 import { sampleByKey, SEED_ACCOUNTS, type Sample } from "./samples/definitions";
@@ -45,37 +47,37 @@ export function score(e: EvalExpected, r: PipelineResult) {
   return { checks, extraction, provenance, pass: checks.every((c) => c.pass) };
 }
 
-export async function startEval(triggeredBy: string, caseIds?: string[]) {
-  await assertCapacity();
+export async function startEval(triggeredBy: string, own?: OwnKey, caseIds?: string[]) {
+  await assertCapacity(own);
   const [live] = await db.select({ id: t.evalRuns.id }).from(t.evalRuns).where(and(eq(t.evalRuns.status, "running"), gt(t.evalRuns.startedAt, new Date(Date.now() - 10 * 60_000)))).limit(1);
   if (live) throw new HttpError(409, "An evaluation is already running.");
   const all = await db.select().from(t.evalCases).orderBy(asc(t.evalCases.id));
   const cases = caseIds?.length ? all.filter((c) => caseIds.includes(c.id)) : all;
   if (!cases.length) throw new HttpError(422, "No matching evaluation cases.");
-  const cfg = await activeConfig(), p = providerStatus();
+  const cfg = await activeConfig(), p = providerStatus(own);
   const [run] = await db.insert(t.evalRuns).values({ modelId: `${p.provider}/${p.modelId}`, promptVersions: Object.fromEntries(Object.entries(cfg.prompts).map(([k, v]) => [k, v.version])), guideVersion: cfg.guide.version, triggeredBy, total: cases.length }).returning();
   return { run, cases };
 }
 
 /** Runs the same agent code as production against the gold cases, four at a time. */
-export async function executeEval(runId: string, cases: (typeof t.evalCases.$inferSelect)[]) {
+export async function executeEval(runId: string, cases: (typeof t.evalCases.$inferSelect)[], own?: OwnKey) {
   try {
     const cfg = await activeConfig(), queue = [...cases];
     const worker = async () => {
       for (let c = queue.shift(); c; c = queue.shift()) {
         const started = performance.now();
-        const [ar] = await db.insert(t.agentRuns).values({ evalRunId: runId, trigger: `eval:${c.id}` }).returning();
+        const [ar] = await db.insert(t.agentRuns).values({ evalRunId: runId, trigger: `eval:${c.id}`, ownKey: !!own }).returning();
         try {
           const s = sampleByKey(c.sampleKey);
           if (!s) throw new Error(`Unknown sample ${c.sampleKey}`);
           // The rival-broker case needs the first broker's submission already on record.
           const prior = s.key === "tolland-carrow" ? [{ id: "SUB-EVAL-0", externalRef: "EVAL-PIKE", insuredName: "Tolland Furniture Co.", state: "NC", brokerFirm: "Pike and Lowe", effectiveDate: "2027-01-08", tiv: 6_400_000, status: "registered", receivedAt: "2026-12-29T13:05:00Z" }] : [];
-          const r = await runAgents({ runId: ar.id, policy: new MemoryPolicyClient(SEED_ACCOUNTS, prior), ...cfg }, { ref: `EVAL-${c.id}`, insuredName: s.insured, brokerFirm: s.broker.firm, receivedAt: new Date(s.receivedAt) }, await sampleDocs(s));
+          const r = await runAgents({ runId: ar.id, policy: new MemoryPolicyClient(SEED_ACCOUNTS, prior), own, ...cfg }, { ref: `EVAL-${c.id}`, insuredName: s.insured, brokerFirm: s.broker.firm, receivedAt: new Date(s.receivedAt) }, await sampleDocs(s));
           const g = score(c.expected, r);
           await db.insert(t.evalResults).values({ runId, caseId: c.id, pass: g.pass, extractionAccuracy: g.extraction, provenanceRate: g.provenance, checks: g.checks, latencyMs: Math.round(performance.now() - started) });
           await db.update(t.agentRuns).set({ status: "completed", finishedAt: new Date() }).where(eq(t.agentRuns.id, ar.id));
         } catch (e) {
-          const error = (e as Error).message.slice(0, 1000);
+          const error = withoutKey((e as Error).message, own).slice(0, 1000);
           await db.insert(t.evalResults).values({ runId, caseId: c.id, pass: false, extractionAccuracy: 0, provenanceRate: 0, checks: [], latencyMs: Math.round(performance.now() - started), error });
           await db.update(t.agentRuns).set({ status: "failed", error, finishedAt: new Date() }).where(eq(t.agentRuns.id, ar.id));
         }

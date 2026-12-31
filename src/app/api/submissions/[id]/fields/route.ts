@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { db, t } from "@/db";
+import { currentOwnKey } from "@/lib/own-key";
 import { executeRun, startRun } from "@/lib/pipeline";
 import { getSubmission, handler, HttpError, logEvent, requireRole } from "@/lib/server-utils";
 import { FIELD_KEYS, MONEY_FIELDS, parseMoney } from "@/lib/types";
@@ -18,7 +19,8 @@ export const PATCH = handler(async (req: Request, { params }: { params: Promise<
   if (MONEY_FIELDS.includes(b.data.key) && parseMoney(b.data.value) == null) throw new HttpError(422, "Enter an amount.");
   const x = s.extraction, f = x?.fields.find((e) => e.key === b.data.key);
   if (!x || !f) throw new HttpError(409, "There is no extracted value to correct.");
-  const runId = await startRun(s.id, "field_correction");
+  const own = await currentOwnKey();
+  const runId = await startRun(s.id, "field_correction", own);
   const from = f.value;
   f.correction = { originalValue: f.correction?.originalValue ?? f.value, by: u.name, at: new Date().toISOString(), reason: b.data.reason };
   f.value = b.data.value;
@@ -26,6 +28,6 @@ export const PATCH = handler(async (req: Request, { params }: { params: Promise<
   await db.update(t.submissions).set({ extraction: x }).where(eq(t.submissions.id, s.id));
   await logEvent({ submissionId: s.id, actor: u.name, role: u.role, action: "field.corrected", detail: { key: f.key, from, to: f.value, reason: b.data.reason } });
   // A new name, state or broker can change clearance, but receipt is keyed on our reference, so the later stages are enough.
-  after(() => executeRun(runId, s.id, "completeness"));
+  after(() => executeRun(runId, s.id, own, "completeness"));
   return Response.json({ data: { runId } }, { status: 202 });
 });
