@@ -5,15 +5,15 @@ import { AI_NOT_SET_UP } from "@/lib/client";
 import { OwnKeySheet } from "./own-key";
 import { Button } from "./ui/button";
 
-/** Shown when the agents have no model to run on: once per person and browser tab, and again whenever they try to start the agents. */
-export function AiSetup({ problem, userId }: { problem: string; userId: string }) {
+/** Shown when the agents have no model to run on: once per browser tab, and again whenever they try to start the agents. */
+export function AiSetup({ problem }: { problem: string }) {
   const [step, setStep] = useState<"closed" | "intro" | "key">("closed");
   useEffect(() => {
-    const seen = `ai-setup:${userId}`, show = () => setStep("intro");
+    const seen = "ai-setup", show = () => setStep("intro");
     if (!sessionStorage.getItem(seen)) { sessionStorage.setItem(seen, "1"); show(); }
     window.addEventListener(AI_NOT_SET_UP, show);
     return () => window.removeEventListener(AI_NOT_SET_UP, show);
-  }, [userId]);
+  }, []);
   return (
     <>
       <Dialog.Root open={step === "intro"} onOpenChange={(o) => !o && setStep("closed")}>

@@ -6,12 +6,27 @@ Four AI agents prepare each broker submission. A person makes every decision and
 
 Tarnfield Commercial Insurance is fictional, and so are all people, brokers, insureds and documents in this repository.
 
-**Using the hosted site?** AI is not switched on there, so the agents need your own key. See [Why AI is off on the hosted site](#why-ai-is-off-on-the-hosted-site).
+## Try it now
+
+Open **[tarnfield-underwriting-taupe.vercel.app](https://tarnfield-underwriting-taupe.vercel.app)** and choose a demo account. You do not need a password. To change role later, open the menu under your name and choose another account. You can also create your own account, which joins as an assistant.
+
+| Account         | Role               | Try this                                     |
+| --------------- | ------------------ | -------------------------------------------- |
+| Priya Raman     | Assistant          | Run the agents and approve emails to brokers |
+| Claire Donnelly | Underwriter        | Decide files up to $10M                      |
+| Gordon Blythe   | Senior underwriter | Decide files up to $50M                      |
+| Rosalind Achebe | CUO                | Decide any file, or overrule the agents      |
+| Victor Lindgren | Compliance         | Audit a decision and run the evals           |
+
+Everyone shares the same demo data, so other visitors see your changes. Do not enter real information.
+
+AI is not switched on there, so the agents need your own key. See [Why AI is off on the hosted site](#why-ai-is-off-on-the-hosted-site).
 
 **Other documents:** [Client brief](CLIENT_BRIEF.md) · [Discovery Q&A](DISCOVERY.md) · [Decisions](DECISIONS.md) · [Design](DESIGN.md)
 
 ## Contents
 
+- [Try it now](#try-it-now)
 - [Run it locally](#run-it-locally)
 - [Assumptions](#assumptions)
 - [A 10-minute tour](#a-10-minute-tour)
@@ -119,7 +134,7 @@ Dana Whitfield left these points open. Each is a proposal to confirm with Tarnfi
 
 ## A 10-minute tour
 
-Each role is a separate account, so sign out and in again to change role. Private browser windows let you keep two open.
+Each role is a separate account. Change role from the menu under your name if `DEMO_MODE` is on, or sign out and in again. Private browser windows let you keep two open.
 
 1. **Inbox, as Assistant.** Open Delmar Print Works. The schedule has no years built, so the agent has drafted an email. Edit it, then **Approve & Send**, then **Simulate Broker Reply**. The reply is matched, the agents run again, and the file becomes ready.
 2. **Queue, as Underwriter.** Files we want to write come first, then the nearest start date. The queue shows broker, TIV, authority and fit.
@@ -266,6 +281,8 @@ Seeding creates 25 staff. Five can sign in, one per role:
 
 They share `DEMO_PASSWORD` if it is set. Otherwise seeding prints a random password for each, once. **Do not reuse the demo accounts for real work.**
 
+With `DEMO_MODE=true`, the sign-in page and the account menu open these five accounts without a password. Anyone who can reach the site can then use every role, so never set it on a site with real data. No other account can be opened this way.
+
 ```bash
 npm run accounts -- list
 npm run accounts -- add "Full Name" name@company.com underwriter
@@ -273,7 +290,7 @@ npm run accounts -- password name@company.com     # new password; ends their ses
 npm run accounts -- disable name@company.com      # ends their sessions; history stays
 ```
 
-- Nobody can register themselves. Only an administrator with database access can add accounts.
+- Only an administrator with database access can add accounts. With `DEMO_MODE=true`, people can also register themselves. They always join as an assistant, who cannot decide a file, and cannot take a name that is already in use. Their email address is not checked.
 - Sessions last 12 hours and are not extended. Disabling an account takes effect on the next request.
 - After 20 sign-in attempts from one address, further ones are refused until a minute passes without any. There is no lock per account.
 - Every page and API route requires a session. The exceptions check a key instead: the policy system API, and the inbox webhook when `INBOX_WEBHOOK_SECRET` is set.
@@ -297,22 +314,23 @@ Agent runs continue after the response is sent and may use up to 300 seconds, so
 
 ## Environment variables
 
-| Variable                                                                                    | Required      | Purpose                                                                                                    |
-| ------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                              | Yes           | Any Postgres 14+                                                                                           |
-| `BETTER_AUTH_SECRET`                                                                        | Yes           | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                                   |
-| `BETTER_AUTH_URL`                                                                           | Custom domain | The public address of the app                                                                              |
-| `DEMO_PASSWORD`                                                                             | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process` |
-| `LLM_PROVIDER`                                                                              | Yes           | `anthropic`, `openai`, `google`, `mistral` or `local`                                                      |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `MISTRAL_API_KEY` | One of them   | The key for the chosen provider                                                                            |
-| `LOCAL_LLM_BASE_URL`                                                                        | No            | Address of the local model server when `LLM_PROVIDER=local`. Default `http://127.0.0.1:8080/v1`            |
-| `LLM_MODEL`                                                                                 | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-carbon`, `mistral-medium-2604`                       |
-| `LLM_EFFORT`                                                                                | No            | `low`, `medium` (default) or `high`. On Mistral, `low` turns reasoning off and the others turn it on       |
-| `LLM_TIMEOUT_SECONDS`                                                                       | No            | Longest one agent may take, retries included. Default 150. Vercel still ends a whole run at 300 seconds    |
-| `MAX_AGENT_RUNS_PER_DAY`                                                                    | No            | Default 200, counted over 24 hours. An eval uses 7                                                         |
-| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                                           | No            | An external policy system, and the key for its API                                                         |
-| `INBOX_WEBHOOK_SECRET`                                                                      | Recommended   | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret`                    |
-| `DB_POOL_MAX`                                                                               | No            | Database connections per instance, default 5                                                               |
+| Variable                                                                                    | Required      | Purpose                                                                                                      |
+| ------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                                              | Yes           | Any Postgres 14+                                                                                             |
+| `BETTER_AUTH_SECRET`                                                                        | Yes           | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                                     |
+| `BETTER_AUTH_URL`                                                                           | Custom domain | The public address of the app                                                                                |
+| `DEMO_MODE`                                                                                 | No            | `true` opens the five demo accounts without a password and lets people register. Never set it with real data |
+| `DEMO_PASSWORD`                                                                             | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process`   |
+| `LLM_PROVIDER`                                                                              | Yes           | `anthropic`, `openai`, `google`, `mistral` or `local`                                                        |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `MISTRAL_API_KEY` | One of them   | The key for the chosen provider                                                                              |
+| `LOCAL_LLM_BASE_URL`                                                                        | No            | Address of the local model server when `LLM_PROVIDER=local`. Default `http://127.0.0.1:8080/v1`              |
+| `LLM_MODEL`                                                                                 | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-carbon`, `mistral-medium-2604`                         |
+| `LLM_EFFORT`                                                                                | No            | `low`, `medium` (default) or `high`. On Mistral, `low` turns reasoning off and the others turn it on         |
+| `LLM_TIMEOUT_SECONDS`                                                                       | No            | Longest one agent may take, retries included. Default 150. Vercel still ends a whole run at 300 seconds      |
+| `MAX_AGENT_RUNS_PER_DAY`                                                                    | No            | Default 200, counted over 24 hours. An eval uses 7                                                           |
+| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                                           | No            | An external policy system, and the key for its API                                                           |
+| `INBOX_WEBHOOK_SECRET`                                                                      | Recommended   | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret`                      |
+| `DB_POOL_MAX`                                                                               | No            | Database connections per instance, default 5                                                                 |
 
 Claude Opus 5.6 requires 30-day data retention at Anthropic. An organisation with zero data retention should set `LLM_MODEL=claude-opus-5-5`.
 

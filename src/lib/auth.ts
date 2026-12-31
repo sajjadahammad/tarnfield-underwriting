@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
 import { MIN_PASSWORD } from "@/lib/credentials";
+import { demoMode, demoSignIn, registrationProblem } from "@/lib/demo";
 
 const logAuth = async (userId: string, action: string) => {
   const [u] = await db.select().from(t.users).where(eq(t.users.id, userId));
@@ -22,15 +23,27 @@ function build() {
     appName: "Tarnfield Underwriting",
     baseURL: process.env.BETTER_AUTH_URL || { allowedHosts: hosts },
     database: drizzleAdapter(db, { provider: "pg", schema: { user: t.users, session: t.sessions, account: t.accounts, verification: t.verifications, rateLimit: t.rateLimits } }),
-    // Accounts are issued by an administrator, so nobody can register themselves.
-    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: MIN_PASSWORD },
-    user: { additionalFields: { role: { type: "string", required: true, input: false }, active: { type: "boolean", required: false, defaultValue: true, input: false } } },
+    // Accounts are issued by an administrator. Only a demo site lets people register, always as an assistant, who cannot decide a file.
+    emailAndPassword: { enabled: true, disableSignUp: !demoMode(), minPasswordLength: MIN_PASSWORD },
+    user: { additionalFields: { role: { type: "string", required: false, defaultValue: "assistant", input: false }, active: { type: "boolean", required: false, defaultValue: true, input: false } } },
     // A working day, with no extension and no cookie cache, so ending a session takes effect at once.
     session: { expiresIn: 12 * HOURS, disableSessionRefresh: true },
-    rateLimit: { enabled: true, storage: "database", window: 60, max: 100, customRules: { "/sign-in/email": { window: 60, max: 20 }, "/change-password": { window: 60, max: 5 }, "/get-session": false } },
+    rateLimit: { enabled: true, storage: "database", window: 60, max: 100, customRules: { "/sign-in/email": { window: 60, max: 20 }, "/sign-in/demo": { window: 60, max: 30 }, "/sign-up/email": { window: 60, max: 5 }, "/change-password": { window: 60, max: 5 }, "/get-session": false } },
     // Vercel sets these headers itself, so a visitor cannot forge them there.
     advanced: { cookiePrefix: "tarnfield", trustedProxyHeaders: onVercel },
+    plugins: demoMode() ? [demoSignIn()] : [],
     databaseHooks: {
+      user: {
+        create: {
+          before: async (u) => {
+            const name = u.name.trim().replace(/\s+/g, " "), people = await db.select({ name: t.users.name }).from(t.users);
+            const problem = registrationProblem(name, u.email, people.map((p) => p.name));
+            if (problem) throw new APIError("UNPROCESSABLE_ENTITY", { message: problem });
+            return { data: { ...u, name, role: "assistant" } };
+          },
+          after: async (u) => logAuth(u.id, "auth.registered"),
+        },
+      },
       session: {
         create: {
           before: async (s) => {

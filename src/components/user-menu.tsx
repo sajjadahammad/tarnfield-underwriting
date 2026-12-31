@@ -1,11 +1,13 @@
 "use client";
-import { ChevronDown, KeyRound, LogOut, Sparkles } from "lucide-react";
+import { Check, ChevronDown, KeyRound, LogOut, Sparkles } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import type { DemoAccount } from "@/lib/demo";
 import { providerInfo, type OwnKeyView } from "@/lib/models";
 import { ROLE_LABEL, type Role } from "@/lib/types";
+import { openDemo } from "./demo-accounts";
 import { OwnKeySheet } from "./own-key";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/spinner";
@@ -13,23 +15,34 @@ import { Field, Input } from "./ui/fields";
 import { Sheet } from "./ui/sheet";
 
 const ITEM = "flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-ui outline-none data-highlighted:bg-subtle";
-export function UserMenu({ user, ownKey, serverModel }: { user: { name: string; email: string; role: Role }; ownKey: OwnKeyView | null; serverModel: string | null }) {
-  const [open, setOpen] = useState(false), [keyOpen, setKeyOpen] = useState(false), [leaving, setLeaving] = useState(false);
+export function UserMenu({ user, demo, ownKey, serverModel }: { user: { id: string; name: string; email: string; role: Role }; demo: DemoAccount[]; ownKey: OwnKeyView | null; serverModel: string | null }) {
+  const [open, setOpen] = useState(false), [keyOpen, setKeyOpen] = useState(false), [leaving, setLeaving] = useState<string | null>(null);
+  async function switchTo(a: DemoAccount) {
+    setLeaving(`Switching to ${a.name}`);
+    const e = await openDemo(a.id);
+    if (e) { setLeaving(null); return void toast.error(e); }
+    // A full load of the same page, so nothing from the last session stays on screen.
+    window.location.reload();
+  }
   async function signOut() {
-    setLeaving(true);
+    setLeaving("Signing out");
     const r = await authClient.signOut().catch(() => null);
-    if (!r || r.error) { setLeaving(false); return void toast.error("You are still signed in. Try again."); }
+    if (!r || r.error) { setLeaving(null); return void toast.error("You are still signed in. Try again."); }
     window.location.assign("/login");
   }
   return (
     <>
       <DropdownMenu.Root>
-        <DropdownMenu.Trigger disabled={leaving} aria-busy={leaving || undefined} className="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-ui font-medium hover:bg-slate-100">
-          {leaving ? "Signing out" : <>{user.name}<span className="hidden text-ink-3 sm:inline">{ROLE_LABEL[user.role]}</span></>}{leaving ? <Spinner /> : <ChevronDown aria-hidden className="size-3.5 text-ink-3" />}
+        <DropdownMenu.Trigger disabled={!!leaving} aria-busy={!!leaving || undefined} className="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-ui font-medium hover:bg-slate-100">
+          {leaving ?? <>{user.name}<span className="hidden text-ink-3 sm:inline">{ROLE_LABEL[user.role]}</span></>}{leaving ? <Spinner /> : <ChevronDown aria-hidden className="size-3.5 text-ink-3" />}
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={8} className="z-50 w-64 rounded-card border border-line bg-white p-1.5 shadow-lg">
             <p className="px-3 pb-2 pt-2"><span className="block font-semibold">{ROLE_LABEL[user.role]}</span><span className="caption break-all">{user.email}</span></p>
+            {demo.length > 1 && <DropdownMenu.Group className="mb-1.5 border-y border-line py-1.5">
+              <DropdownMenu.Label className="caption px-3 py-1">Switch demo account</DropdownMenu.Label>
+              {demo.map((a) => <DropdownMenu.Item key={a.id} disabled={a.id === user.id} onSelect={() => void switchTo(a)} className={ITEM}><span className="min-w-0 flex-1">{a.name}<span className="caption block">{ROLE_LABEL[a.role]}</span></span>{a.id === user.id && <Check aria-label="Signed in" className="size-4 shrink-0" />}</DropdownMenu.Item>)}
+            </DropdownMenu.Group>}
             <DropdownMenu.Item onSelect={() => setKeyOpen(true)} className={ITEM}><Sparkles aria-hidden className="size-4 shrink-0" /><span className="min-w-0">AI model<span className="caption block truncate">{ownKey ? `${providerInfo(ownKey.provider).label}, your key` : (serverModel ?? "Not set up")}</span></span></DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => setOpen(true)} className={ITEM}><KeyRound aria-hidden className="size-4" />Change password</DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => void signOut()} className={ITEM}><LogOut aria-hidden className="size-4" />Sign out</DropdownMenu.Item>

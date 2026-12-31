@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, useAction } from "@/lib/client";
+import type { DemoAccount } from "@/lib/demo";
 import type { OwnKeyView } from "@/lib/models";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ const TABS = [["/inbox", "Inbox"], ["/queue", "Queue"], ["/policy-system", "Poli
 export function Mark() {
   return <svg aria-hidden viewBox="0 0 32 32" fill="currentColor" className="size-7 shrink-0"><path d="M6 0H26A6 6 0 0 1 32 6V9H0V6A6 6 0 0 1 6 0ZM0 13.5H7A6.5 6.5 0 0 1 13.5 20V32H6A6 6 0 0 1 0 26ZM32 13.5H25A6.5 6.5 0 0 0 18.5 20V32H26A6 6 0 0 0 32 26Z" /></svg>;
 }
-export function TopNav({ user, ownKey, serverModel }: { user: { name: string; email: string; role: Role }; ownKey: OwnKeyView | null; serverModel: string | null }) {
+export function TopNav({ user, demo, ownKey, serverModel }: { user: { id: string; name: string; email: string; role: Role }; demo: DemoAccount[]; ownKey: OwnKeyView | null; serverModel: string | null }) {
   const path = usePathname(), active = path.startsWith("/submissions") ? "/queue" : path;
   return (
     <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-white px-4 py-2.5 sm:px-6">
@@ -30,7 +31,7 @@ export function TopNav({ user, ownKey, serverModel }: { user: { name: string; em
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cn("flex-1 whitespace-nowrap rounded-control px-2 py-1.5 text-center text-xs font-medium transition-colors sm:px-3 sm:text-ui", on ? "bg-slate-100 text-ink" : "text-ink-2 hover:text-ink")}>{label}</Link>;
         })}
       </nav>
-      <div className="flex items-center gap-2"><UserMenu user={user} ownKey={ownKey} serverModel={serverModel} /><NewSubmission /></div>
+      <div className="flex items-center gap-2"><UserMenu user={user} demo={demo} ownKey={ownKey} serverModel={serverModel} /><NewSubmission /></div>
     </header>
   );
 }

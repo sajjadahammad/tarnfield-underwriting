@@ -28,7 +28,7 @@ export function nextFile<T extends File & { id: string; days: number | null }>(r
 }
 
 const EVENT: Record<string, string> = {
-  "email.received": "Email received", "email.reply_matched": "Broker reply matched to this file", "pipeline.completed": "Agents finished reading", "pipeline.failed": "Agent run failed",
+  "auth.registered": "Registered", "email.received": "Email received", "email.reply_matched": "Broker reply matched to this file", "pipeline.completed": "Agents finished reading", "pipeline.failed": "Agent run failed",
   "broker_email.approved_and_sent": "Email to the broker approved and sent", "assistant.confirmed": "Flagged values confirmed", "field.corrected": "Value corrected",
   "policy.synced": "Sent to the policy system", "policy.sync_failed": "Policy system did not respond", "decision.quote": "Decided to quote", "decision.decline": "Decided to decline", "decision.refer": "Referred",
 };
