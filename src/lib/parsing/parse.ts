@@ -13,6 +13,22 @@ export async function parseDocument(filename: string, bytes: Uint8Array): Promis
   throw new ParseError(`${filename}: only PDF, XLSX and CSV files are accepted.`);
 }
 
+export type PdfLine = { y: number; parts: { x: number; s: string }[] };
+/** Text too long for its table cell wraps onto a line of its own. This puts it back in the cell above. */
+export function joinWrappedCells(lines: PdfLine[]): PdfLine[] {
+  const out: PdfLine[] = [];
+  let lastY = 0;
+  for (const l of lines) {
+    const row = out.at(-1), cells = row && l.parts.map((p) => row.parts.findIndex((c) => Math.abs(c.x - p.x) < 2));
+    // Only a table row (three cells or more), only below its later cells, and only words: a line of figures is a row of its own.
+    const wrapped = row && cells && row.parts.length >= 3 && l.parts.length < row.parts.length && lastY - l.y < 16 && cells.every((i) => i > 0) && l.parts.every((p) => /[a-z]/i.test(p.s) && !/[$\d]/.test(p.s));
+    if (wrapped) l.parts.forEach((p, i) => { row.parts[cells[i]].s += ` ${p.s.trim()}`; });
+    else out.push({ y: l.y, parts: l.parts.map((p) => ({ x: p.x, s: p.s.trim() })) });
+    lastY = l.y;
+  }
+  return out;
+}
+
 async function parsePdf(filename: string, bytes: Uint8Array): Promise<ParsedDoc> {
   if (Buffer.from(bytes.slice(0, 5)).toString("latin1") !== "%PDF-") throw new ParseError(`${filename} is not a valid PDF.`);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -24,7 +40,7 @@ async function parsePdf(filename: string, bytes: Uint8Array): Promise<ParsedDoc>
     const pages: { page: number; text: string }[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const content = await (await doc.getPage(n)).getTextContent();
-      const lines: { y: number; parts: { x: number; s: string }[] }[] = [];
+      const lines: PdfLine[] = [];
       for (const it of content.items) {
         if (!("str" in it) || !it.str.trim()) continue;
         const x = it.transform[4] as number, y = it.transform[5] as number;
@@ -33,7 +49,8 @@ async function parsePdf(filename: string, bytes: Uint8Array): Promise<ParsedDoc>
         else lines.push({ y, parts: [{ x, s: it.str }] });
       }
       lines.sort((a, b) => b.y - a.y);
-      pages.push({ page: n, text: lines.map((l) => l.parts.sort((a, b) => a.x - b.x).map((p) => p.s.trim()).join("  ")).join("\n") });
+      for (const l of lines) l.parts.sort((a, b) => a.x - b.x);
+      pages.push({ page: n, text: joinWrappedCells(lines).map((l) => l.parts.map((p) => p.s).join("  ")).join("\n") });
     }
     return { kind: "pdf", pages };
   } catch (e) {
