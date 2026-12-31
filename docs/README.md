@@ -186,8 +186,9 @@ Agent runs continue after the response is sent and may use up to 300 seconds, so
 | `DEMO_PASSWORD`                                                         | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process` |
 | `LLM_PROVIDER`                                                          | Yes           | `anthropic`, `openai` or `google`                                                                          |
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` | One of them   | The key for the chosen provider                                                                            |
-| `LLM_MODEL`                                                             | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-argon`                                               |
+| `LLM_MODEL`                                                             | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-carbon`                                              |
 | `LLM_EFFORT`                                                            | No            | `low`, `medium` (default) or `high`                                                                        |
+| `LLM_TIMEOUT_SECONDS`                                                   | No            | Longest one agent may take, retries included. Default 150. Vercel still ends a whole run at 300 seconds    |
 | `MAX_AGENT_RUNS_PER_DAY`                                                | No            | Default 200, counted over 24 hours. An eval uses 7                                                         |
 | `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                       | No            | An external policy system, and the key for its API                                                         |
 | `INBOX_WEBHOOK_SECRET`                                                  | Recommended   | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret`                    |

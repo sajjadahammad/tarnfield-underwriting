@@ -6,7 +6,7 @@ type Effort = "low" | "medium" | "high";
 const DEFAULT_MODEL: Record<ProviderName, string> = {
   anthropic: "claude-opus-5-6",
   openai: "gpt-6-astra",
-  google: "gemini-4-argon",
+  google: "gemini-4-carbon",
   "test-double": "test-double",
 };
 const KEY_VAR: Record<ProviderName, string | null> = {
@@ -26,6 +26,9 @@ export function providerStatus(): ProviderStatus {
   if (key && !process.env[key]) return { provider, modelId, ready: false, problem: `${key} is not set, so the agents cannot run.` };
   return { provider, modelId, ready: true, problem: null };
 }
+
+/** Longest one agent may take, including its retries. */
+export const agentTimeoutMs = () => Math.max(30, Number(process.env.LLM_TIMEOUT_SECONDS) || 150) * 1000;
 
 export class ProviderNotReady extends Error {}
 

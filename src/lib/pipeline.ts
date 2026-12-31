@@ -4,7 +4,7 @@ import { db, t } from "@/db";
 import { clearanceAgent } from "./agents/clearance";
 import { completenessAgent, type Draft } from "./agents/completeness";
 import { extractionAgent, reconcile } from "./agents/extraction";
-import { providerStatus } from "./agents/provider";
+import { agentTimeoutMs, providerStatus } from "./agents/provider";
 import type { AgentName } from "./agents/prompts";
 import type { AgentContext } from "./agents/runtime";
 import { triageAgent } from "./agents/triage";
@@ -14,7 +14,8 @@ import { HttpError, logEvent } from "./server-utils";
 import { CLOSED_STATUSES, field, type Clearance, type Completeness, type Extraction, type SubmissionStatus, type Tier, type Triage } from "./types";
 
 type Stage = "extraction" | "completeness";
-const STALE_MS = 10 * 60_000;
+/** After this a run is taken as dead. Long enough for all four agents to use their full time. */
+const staleMs = () => Math.max(10 * 60_000, 4 * agentTimeoutMs());
 export const INBOX_ADDRESS = "submissions@tarnfield.example";
 
 export async function activeConfig() {
@@ -49,7 +50,7 @@ export async function startRun(submissionId: string, trigger: string): Promise<s
     if (!s) throw new HttpError(404, "Submission not found.");
     if (CLOSED_STATUSES.includes(s.status)) throw new HttpError(409, "This submission has a final decision, so it cannot be processed again.");
     if (s.status === "processing") {
-      const [live] = await tx.select({ id: t.agentRuns.id }).from(t.agentRuns).where(and(eq(t.agentRuns.submissionId, submissionId), eq(t.agentRuns.status, "running"), gt(t.agentRuns.startedAt, new Date(Date.now() - STALE_MS)))).limit(1);
+      const [live] = await tx.select({ id: t.agentRuns.id }).from(t.agentRuns).where(and(eq(t.agentRuns.submissionId, submissionId), eq(t.agentRuns.status, "running"), gt(t.agentRuns.startedAt, new Date(Date.now() - staleMs())))).limit(1);
       if (live) throw new HttpError(409, "The agents are already working on this submission.");
       await tx.update(t.agentRuns).set({ status: "failed", error: "The run stopped before it finished.", finishedAt: new Date() }).where(and(eq(t.agentRuns.submissionId, submissionId), eq(t.agentRuns.status, "running")));
     }

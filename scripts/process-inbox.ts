@@ -19,7 +19,7 @@ async function main() {
   for (const s of list) {
     const t0 = Date.now();
     await call(`/api/submissions/${s.id}/process`, "POST");
-    let st; do { await new Promise((r) => setTimeout(r, 1000)); st = await call(`/api/submissions/${s.id}/status`); } while (st.status === "processing" && Date.now() - t0 < 600_000);
+    let st; do { await new Promise((r) => setTimeout(r, 1000)); st = await call(`/api/submissions/${s.id}/status`); } while (st.status === "processing" && Date.now() - t0 < 1_800_000);
     if (st.status === "failed" || st.status === "processing") failed++;
     console.log(`  ${s.ref}  ${s.insuredName}  ${st.status}  ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }

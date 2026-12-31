@@ -4,7 +4,7 @@ import { db, t } from "@/db";
 import type { TokenUsage, ToolCallLog } from "@/db/schema";
 import type { Guide } from "@/lib/guide/types";
 import type { PolicyClient } from "@/lib/policy/client";
-import { getModel } from "./provider";
+import { agentTimeoutMs, getModel } from "./provider";
 import type { AgentName } from "./prompts";
 
 export type AgentContext = {
@@ -43,7 +43,7 @@ export async function runAgent<S extends z.ZodType>(ctx: AgentContext, o: {
       const res = await generateText({
         model, providerOptions, instructions: prompt.body, prompt: o.prompt, tools: o.tools,
         output: Output.object({ schema: o.schema }),
-        stopWhen: isStepCount(o.maxSteps ?? 8), maxOutputTokens: 16_000, maxRetries: 3, timeout: 150_000,
+        stopWhen: isStepCount(o.maxSteps ?? 8), maxOutputTokens: 16_000, maxRetries: 5, timeout: agentTimeoutMs(),
         // Current name for onStepFinish, which AI SDK 7 deprecates.
         onStepEnd: async (s) => {
           const now = performance.now();
