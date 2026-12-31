@@ -1,37 +1,28 @@
 # Design System — Tarnfield Commercial Insurance Workbench
 
-## 1. Aesthetic Direction: _"Daylight Editorial Workbench"_
+## 1. Direction: a plain working tool
 
-The visual identity blends three complementary qualities drawn from our reference aesthetics:
+People read this screen for hours to make decisions about money. It should look like a well-made instrument, not a landing page.
 
-1. **Editorial Prestige & Calm Atmosphere** _(Home Vision)_ — High-contrast serif display headings, airy daylight-sky accents, crisp obsidian CTAs with subtle status dots, and dotted-grid workflow traces.
-2. **Frosted 3-Pane Operational Clarity** _(Nixtio)_ — Soft sky-blue to warm champagne ambient shell backdrop framing frosted-glass outer panels, pure white inner work cards, warm honey-amber status pills, and an effortless inbox/thread/context-rail layout.
-3. **Tactile Bento Hierarchy** _(Cognify)_ — Generous rounded card radii (`20px–24px`), clean pill navigation, scannable KPI bento tiles with circular icon badges, subtle trend indicators, and striped/segmented progress visuals for executive and compliance views.
-
-**Guiding Principle:** Calm, daylight-lit institutional precision. **90% neutral white, frosted glass, and deep ink**, with warm amber, soft sage, muted rose, and sky-blue reserved strictly for semantic underwriting signals, source citations, and status badges.
+- **Flat.** One grey canvas, white surfaces, hairline borders. No gradients, frosted glass or decorative shadows. Only things that float, such as menus, drawers and the decision bar, have a shadow.
+- **One box deep.** A card never sits inside another card. Lists use dividers.
+- **Colour means something.** Green, amber, red and blue mark underwriting signals and sources. Facts such as authority or a distant start date are plain text.
+- **No decoration.** No icon circles, status dots on buttons, or rounded pills around ordinary labels.
+- **The next step is obvious.** Every file says what happens next and whose turn it is.
 
 ---
 
 ## 2. Color Tokens & Surface Hierarchy
 
-### Ambient Backdrop & Frosted Surfaces
+### Surfaces and lines
 
-| Token                | Value                                                                         | Usage                                                                          |
-| -------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `--bg-ambient`       | `linear-gradient(115deg, #D9E8F6 0%, #EEF4F8 42%, #F6EFE0 78%, #EFE0BE 100%)` | Outer app shell canvas (soft daylight sky fading into warm champagne)          |
-| `--bg-canvas-subtle` | `#F6F6F4`                                                                     | Alternate solid warm alabaster canvas for dense tables / print / audit exports |
-| `--surface-glass`    | `rgba(255, 255, 255, 0.72)` + `backdrop-filter: blur(20px)`                   | Outer 3-pane panels, floating top nav pill container, inspector shells         |
-| `--surface-card`     | `#FFFFFF`                                                                     | Inner work cards, inbox rows, SOV tables, PDF/source viewer, forms             |
-| `--surface-subtle`   | `#F4F5F7`                                                                     | Inactive segmented tabs, hover tints, muted pill chips, input backgrounds      |
-| `--surface-dotted`   | Radial dot grid (`1px` `#D4D8E0` every `16px` on `#FCFCFD`)                   | Agent pipeline trace strip & workflow status visualization                     |
-
-### Borders & Hairlines
-
-| Token             | Value                       | Usage                                           |
-| ----------------- | --------------------------- | ----------------------------------------------- |
-| `--border-glass`  | `rgba(255, 255, 255, 0.85)` | Outer specular rim on frosted glass containers  |
-| `--border-subtle` | `rgba(15, 23, 42, 0.08)`    | Standard crisp hairline card & table borders    |
-| `--border-strong` | `rgba(15, 23, 42, 0.16)`    | Active inputs, focused cards, secondary buttons |
+| Token                 | Value                  | Usage                                       |
+| --------------------- | ---------------------- | ------------------------------------------- |
+| `--color-canvas`      | `#F3F4F6`              | Page background                             |
+| `card`                | `#FFFFFF`, 1px border  | Panels, tables, forms and the source viewer |
+| `--color-subtle`      | `#F6F7F8`              | Table heads, sent emails, hover             |
+| `--color-line`        | `rgb(15 23 42 / 0.12)` | Borders and dividers                        |
+| `--color-line-strong` | `rgb(15 23 42 / 0.24)` | Inputs, secondary buttons                   |
 
 ### Ink & Text Scale
 
@@ -39,7 +30,7 @@ The visual identity blends three complementary qualities drawn from our referenc
 | ----------------- | --------- | ---------------------------------------------------------- |
 | `--ink-primary`   | `#111318` | Primary headlines, figures, table values, obsidian buttons |
 | `--ink-secondary` | `#4B5260` | Body copy, email bodies, rationale text                    |
-| `--ink-muted`     | `#838B99` | Captions, timestamps, column headers, helper labels        |
+| `--ink-muted`     | `#667080` | Captions, timestamps, column headers, helper labels        |
 | `--ink-inverse`   | `#FFFFFF` | Text on obsidian primary buttons & dark active pills       |
 
 ### Semantic Underwriting Status Palette
@@ -54,131 +45,90 @@ The visual identity blends three complementary qualities drawn from our referenc
 
 ---
 
-## 3. Typography System
+## 3. Typography
 
-Load via `next/font/google` in Next.js:
+IBM Plex Sans for everything, and IBM Plex Mono for references, source citations and hashes. Both load through `next/font`. Headings differ from body text by size and weight, not by typeface. Figures, dates and amounts use `tabular-nums`.
 
-1. **Display / Editorial Serif — `Instrument Serif`**
-   - Used for page titles (_"Underwriting Queue"_, _"Delmar Print Works"_, _"Audit Inspector"_), section titles, and hero executive numbers.
-   - Weight: `400` (Regular), tight tracking `-0.025em`, crisp line-height `1.08–1.15`.
-   - _Rule:_ Never use serif for dense tables, form labels, or buttons.
-
-2. **Primary UI & Data Sans — `Plus Jakarta Sans`** _(or `Inter`)_
-   - Used for all navigation, buttons, inbox rows, tables, badges, and body text.
-   - **Mandatory `font-variant-numeric: tabular-nums`** (`tabular-nums` in Tailwind) on all TIV dollar figures, claim totals, effective dates, percentages, and SOV rows.
-
-3. **Technical / Provenance Mono — `JetBrains Mono`**
-   - Used for source citations (`SOV.xlsx · R14:F`, `ACORD_125.pdf · p.2`), Policy System IDs (`POL-2026-0412`), prompt versions (`v1.4`), and timestamps in audit logs.
-
-### Type Scale
-
-| Role                          | Font                     | Size                              | Weight  | Tracking                   |
-| ----------------------------- | ------------------------ | --------------------------------- | ------- | -------------------------- |
-| Page Title                    | Instrument Serif         | `32px–38px` (`2rem–2.375rem`)     | 400     | `-0.025em`                 |
-| Dossier / Entity Title        | Instrument Serif         | `26px–30px` (`1.625rem–1.875rem`) | 400     | `-0.02em`                  |
-| Bento KPI Figure              | Plus Jakarta Sans        | `32px–36px` (`2rem–2.25rem`)      | 600     | `-0.03em` (`tabular-nums`) |
-| Card Title                    | Plus Jakarta Sans        | `15px–16px`                       | 600     | `-0.01em`                  |
-| Body / Table Cell             | Plus Jakarta Sans        | `13px–14px`                       | 400–500 | `0`                        |
-| Micro Label / Pill / Citation | Plus Jakarta Sans / Mono | `11px–12px`                       | 500–600 | `+0.01em`                  |
+| Role                      | Size | Weight  | Token           |
+| ------------------------- | ---- | ------- | --------------- |
+| Page title, KPI figure    | 24px | 600     | `text-title-lg` |
+| Insured name, panel title | 22px | 600     | `text-title`    |
+| Section title             | 17px | 600     | `text-title-sm` |
+| Card title                | 16px | 600     | `text-card`     |
+| Body and table cells      | 14px | 400–600 | `text-ui`       |
+| Secondary text            | 13px | 400–500 | `text-xs`       |
+| Captions and badges       | 12px | 500     | `text-micro`    |
 
 ---
 
-## 4. Radii, Spacing & Elevation
+## 4. Shape and spacing
 
 Every custom value is a named token in `src/app/globals.css`. Components use those names and Tailwind's own utilities, never bracket values. `npm run lint:ui` enforces this.
 
-- **Outer Glass Shell Panels:** `glass` (`rounded-panel` 24px, `shadow-panel`), `p-4` or `p-5`
-- **Inner Solid Cards & Bento Tiles:** `card` (`rounded-card` 18px, `shadow-card`), `p-4` or `p-5`
-- **List Items / Nested Rows / Composer:** `rounded-item` (`14px`)
-- **Buttons, Nav Tabs, Status Badges:** `rounded-full` (pills) or `rounded-control` (`12px`) (tactile soft rectangles)
-- **Spacing Rhythm:** Base `4px` scale. Generous outer breathing room (`16px` gap between major glass columns) paired with tight, scannable density inside data tables (`py-2.5 px-3`).
+- **Panels and cards:** `card`, 8px corners, `p-4` or `p-5`
+- **Buttons, inputs, tabs:** `rounded-control`, 6px corners
+- **Badges:** 4px corners, tinted background, no dot
+- **Spacing:** Tailwind's 4px scale, 16px between panels
+
+### Logo
+
+The mark is a T drawn as the water between two fields: a tarn. Files are in `public/brand`, in ink and in white, with and without the name. Keep clear space of a quarter of its height around it. Do not recolour, outline or tilt it.
 
 ---
 
 ## 5. Signature Component Recipes
 
-### A. Floating Top Navigation Bar _(Nixtio + Cognify)_
+### A. Top bar
 
-- Full-width translucent header (`h-16 px-6`) over the ambient sky-to-champagne backdrop.
-- **Left:** Minimal geometric monochrome Tarnfield mark + `Tarnfield` wordmark.
-- **Center:** Frosted pill container (`bg-white/60 backdrop-blur-md p-1 rounded-full border border-white/80`) housing main views: `Inbox` · `Queue` · `Policy System` · `Audit & Evals`. Active tab uses crisp solid `#111318` (obsidian) or elevated `#FFFFFF` pill with soft shadow.
-- **Right:**
-  - Compact **Account Pill** (name and role), with change password and sign out
-  - Primary **Obsidian CTA Pill**: `+ New Submission` (`bg-ink text-white rounded-full px-4 py-2 text-xs font-medium`)
+White, with a bottom border. The logo and main pages are on the left; the account menu and `+ New Submission` are on the right. The open page has a grey background. On a phone the pages move to a second row.
 
-### B. Signature Obsidian Buttons with Status Dot _(Home Vision)_
+### B. Buttons
 
-- **Primary Action:** `bg-ink hover:bg-ink-soft text-white rounded-control px-4 py-2.5 text-ui font-medium shadow-sm inline-flex items-center gap-2` with a subtle `5px` leading dot (`• Quote`, `• Approve & Send`, `• Sync to Policy System`).
-- **Secondary Action:** `bg-white hover:bg-slate-50 text-ink border border-line-strong rounded-control px-4 py-2.5 text-ui font-medium shadow-control`.
+- **Primary:** ink background. One per view, for the step that moves the file forward (`Approve & Send`, `Record quote`).
+- **Secondary:** white with a border, for everything else.
 
-### C. Bento KPI Cards _(Cognify + Nixtio)_
+### C. Next step
 
-- Crisp white `rounded-card` tiles used in the Queue overview strip and Compliance/CUO summary:
-  - Top row: Soft circular tinted icon badge (`36px`) + metric title on left, subtle circular `↗` drill-down button (`32px`) on right.
-  - Middle: Oversized `tabular-nums` value (`$18.4M`, `42%`, `4.2 hrs`) paired with compact warm-amber or sage delta pill (`↓ 78% vs 3d avg`).
-  - Bottom: Subtle context label or mini striped progress bar.
+One line at the top of a file: "Your next step" and the action, or whose turn it is. The rules are in `src/lib/workflow.ts`, shared by the inbox, the queue and the workbench. The queue opens on **Needs you** when something is waiting, and each file links to the next one waiting for that person.
 
-### D. Click-to-Source Provenance Chips _(Core Underwriter Trust Feature)_
+### D. Source chips
 
-- Every extracted field (Insured Value, Year Built, Construction Type, Claims Count, Effective Date) renders as an interactive value with a subtle mono source chip beside it (e.g., `SOV.xlsx · R14:F` or `LossRun.pdf · p.2`).
-- Hovering shows a soft sky-blue tint (`bg-sky-50 border-sky-200 text-sky-900`); clicking locks the active state (`ring-2 ring-sky-400/50`) and immediately scrolls & highlights the exact cell or quoted passage in the right-hand Source Viewer pane.
+Every extracted value has a mono chip naming its file and place (`SOV.xlsx · R14:F`). Clicking it turns the chip sky blue and highlights the exact cell or passage in the source viewer.
 
-### E. Dotted-Grid Agent Pipeline Strip _(Home Vision Workflows)_
+### E. Agent pipeline
 
-- Compact horizontal trace bar inside the Submission Workbench & Audit Inspector on `--surface-dotted`:
-  - `1. Extraction & SOV` → `2. Clearance API` → `3. Completeness` → `4. Appetite Triage`
-  - Completed nodes show crisp white pills with green check; active/flagged nodes show obsidian or warm-amber pill; clicking any node opens its exact prompt version, model ID, latency, and tool calls.
+Four equal steps, each with its time or its problem underneath. Amber marks a step that found something. Clicking a step opens its prompt version, model, timing and tool calls. While the agents work it sits at the top of the workbench; once they finish it moves to the end.
 
-### F. Broker Email Thread & Composer _(Nixtio)_
+### F. Broker emails
 
-- Incoming broker emails appear in crisp white rounded cards (`rounded-2xl`) with attachment chips (`PDF`, `XLSX`).
-- Agent-drafted missing-info emails appear with a warm amber `Pending Assistant Approval` pill, editable body, and obsidian `• Approve & Send` action.
-- Sent messages render in Nixtio's crisp **obsidian dark message bubble** (`bg-ink text-white rounded-2xl`) aligned right, followed by a subtle secondary button `Simulate Broker Reply` on incomplete files.
+Newest first, so a draft waiting for approval is the first thing in the thread. A draft has an amber border and a `Pending Assistant Approval` badge. Sent emails have a grey background.
 
-### G. Sticky Human Decision Bar
+### G. Decision bar
 
-- Anchored cleanly at the bottom of the Submission Workbench (for Underwriter / Senior UW / CUO roles):
-  - Displays authority check (e.g., `TIV $18.4M · Requires Senior UW` — disables Quote if current role lacks authority, prompting `Refer to Senior UW`).
-  - Explicit human decision controls: **Quote** | **Decline** | **Refer** + required rationale input (and mandatory structured override selector when disagreeing with the agent's recommendation).
+Stays at the bottom of the workbench for people who can decide. It states the authority needed, offers **Quote**, **Decline** and **Refer**, and asks for a reason. When the file is above someone's authority, the button names who it goes to (`Refer to Senior UW`). Choosing against the agents also asks for a category. Assistants and compliance do not see it.
 
 ### H. Loading States
 
 - **Pixel loader:** nine small squares that light up in a scattered order, in the text colour. Use it for all work in progress (`src/components/ui/spinner.tsx`).
 - **Agent activity:** the loader beside the current task in the present tense ("Searching the policy system"), with elapsed time. Finished tasks stay above it in quiet past tense ("Read the email and documents").
 - **Page outlines:** grey blocks in the layout of the real page, so nothing jumps when it arrives.
-- **Buttons:** the loader replaces the status dot, and the label says what is happening ("Sending").
+- **Buttons:** the loader appears before the label, which says what is happening ("Sending").
 
 ---
 
-## 6. View Layout Blueprints
+## 6. Page layouts
 
-1. **Intake Inbox _(3-Pane Nixtio Layout)_**
-   - **Left (`300px` glass panel):** Filter tabs (`All` / `Incomplete` / `Pending Approval`), incoming submission cards with Broker, Policy Start Date, and warm amber `Missing Info` badges.
-   - **Center (`flex-1`):** Selected submission's email thread, attachments, live dotted-grid Agent Pipeline Strip, and draft broker email composer (`Approve & Send` / `Simulate Broker Reply`).
-   - **Right (`340px` glass panel):** Extracted quick summary, Clearance check result from Policy System API, and one-click `Sync to Policy System` / `Open Full Workbench`.
-
-2. **Underwriting Queue _(Cognify Bento + Clean Table)_**
-   - **Top:** 4 compact Bento KPI tiles (_Ready In-Appetite_, _Urgent Effective Dates_, _Avg Prep Time_, _Pending Referrals_).
-   - **Main (`glass panel → solid white table`):** Prioritized table highlighting **Insured**, **Broker**, **Policy Start Date** _(urgency badge)_, **TIV & Authority Tier**, **Appetite Fit** (`Quote` / `Refer` / `Decline`), **Completeness**, and **Status**.
-
-3. **Submission Workbench _(Split-Screen Dossier + Source Viewer)_**
-   - **Top Header Card:** Insured Name (`Instrument Serif`), Broker, Policy Start Date, TIV & Authority badge, Policy System Record ID, and Agent Recommendation pill.
-   - **Left Pane (`58%`):** Tabbed or stacked cards — _Triage & Appetite Citations_, _Extracted Fields & Multi-Location SOV Table_ (all values clickable!), _Discrepancies & Clearance_, _Broker Comms Thread_ — plus Sticky Human Decision Bar.
-   - **Right Pane (`42%`, Sticky):** **Click-to-Source Document Viewer** showing the rendered PDF page or interactive Excel SOV table with the clicked field/row highlighted in sky blue.
-
-4. **Governance, Audit & Policy System _(Compliance Lead + CUO View)_**
-   - Clean pill sub-tabs:
-     - **Random File Audit Inspector:** Pick any file → full immutable decision snapshot + `Export Audit Packet (JSON/Print)`.
-     - **Agent Evals:** Pass/fail regression scorecard table across gold-standard submissions + live `Run Eval Suite` button.
-     - **Change Approvals:** Versioned table of Appetite Guide (`v2.1 · 22-page PDF`) and Agent Prompts with `Draft → Approved` sign-off history.
-     - **Policy System Ledger:** Live records stored/queried via `/api/policy-system/*`.
+1. **Inbox:** the list of submissions (300px, with `All`, `Needs you` and `Incomplete`), the open file with its next step, pipeline and emails, and a 340px column with the summary, clearance and policy system.
+2. **Queue:** one row of four figures, then filters, search and the table. On a phone the table becomes a list.
+3. **Workbench:** alerts first, then the recommendation, extracted details, schedule, claims, clearance, emails and the agent pipeline. Links at the top jump to each part. The source viewer stays in view on the right.
+4. **Audit & Evals:** file audit, agent evals and change approvals. The activity log uses plain words; hovering shows the stored code.
 
 ---
 
-## 7. Guardrails (Do's & Don'ts)
+## 7. Rules
 
-- **DO** keep all tables, SOV grids, and PDF viewers on **solid `#FFFFFF`** so numbers are effortless to read all day.
-- **DO** reserve the sky-to-champagne gradient strictly for the **outer shell background** so frosted panels float with depth.
-- **DO** enforce `tabular-nums` on every financial figure, claim amount, and date.
-- **DON'T** add neon gradients, heavy drop shadows, or dark-mode themes — commercial underwriting rooms expect calm, high-trust daylight clarity.
-- **DON'T** turn the home screen into a passive chart wall; charts stay secondary to queues, SOV tables, citations, and decisions.
+- **Do** put the thing a person has to act on above the fold.
+- **Do** use `tabular-nums` on every amount and date.
+- **Do** disable or hide an action the person cannot take, and say why.
+- **Don't** add colour, icons or motion that carry no information.
+- **Don't** turn the home screen into a wall of charts.

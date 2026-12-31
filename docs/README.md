@@ -2,6 +2,8 @@
 
 Four AI agents prepare each broker submission. A person makes every decision and approves every email. Each figure links to the page or cell it came from, and each decision is stored in a record that cannot be changed.
 
+> **Permission required.** Do not use this project, or any part of it, as client work, in a portfolio or in a commercial product without my knowledge and written permission. All rights reserved.
+
 Tarnfield Commercial Insurance is fictional, and so are all people, brokers, insureds and documents in this repository.
 
 **Other documents:** [Client brief](CLIENT_BRIEF.md) · [Discovery Q&A](DISCOVERY.md) · [Decisions](DECISIONS.md) · [Design](DESIGN.md)
@@ -265,6 +267,7 @@ npm run accounts -- disable name@company.com      # ends their sessions; history
 1. Create a Neon or Supabase database. Use its **pooled** connection string.
 2. Import the repository in Vercel. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `LLM_PROVIDER` and that provider's key. On a custom domain, also set `BETTER_AUTH_URL`.
 3. From your machine, with `DATABASE_URL` pointing at the new database, run `npm run db:migrate && npm run db:seed`.
+   If a setting is missing or wrong, the sign-in page says which one. After changing a setting in Vercel, deploy again.
 4. Deploy, then run `APP_URL=https://your-app.vercel.app npm run agents:process`. It signs in as the demo assistant, or as `APP_EMAIL` and `APP_PASSWORD` if you set them.
 
 Agent runs continue after the response is sent and may use up to 300 seconds, so check that your Vercel plan allows that duration. Vercel limits a request body to about 4.5 MB, so uploads are capped at 4 MB.
