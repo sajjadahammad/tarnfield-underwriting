@@ -11,7 +11,7 @@ Tarnfield Commercial Insurance is fictional, and so are all people, brokers, ins
 - [Run it locally](#run-it-locally)
 - [Assumptions](#assumptions)
 - [A 10-minute tour](#a-10-minute-tour)
-- [How it works](#how-it-works)
+- [Architecture](#architecture)
 - [Sign-in and accounts](#sign-in-and-accounts)
 - [Deploy to Vercel](#deploy-to-vercel)
 - [Environment variables](#environment-variables)
@@ -90,19 +90,71 @@ Each role is a separate account, so sign out and in again to change role. Privat
 6. **Clearance.** Tolland Furniture arrives from two brokers under slightly different names. The second is flagged.
 7. **Audit & Evals, as Compliance.** Pick a random file, download its JSON or print the packet. Run the evals. Approve guide v2.2, which then waits for its own start date.
 
-## How it works
+## Architecture
 
-```text
-Broker email ─▶ POST /api/inbox/receive ─▶ match to a file, or open a new one
-                                              │
-      1 Extraction & SOV ─▶ 2 Clearance ─▶ 3 Completeness ─▶ 4 Appetite triage
-                               │                │                    │
-                        policy system API   email draft        recommendation
-                                                │                    │
-                                       assistant approves   underwriter decides
-                                                                     │
-                                                          audit record + policy system
+One Next.js app serves the pages, the API and the agent runs, and one Postgres database holds everything. There is no separate queue or worker.
+
+```mermaid
+flowchart LR
+  broker["Broker email"] --> receive
+  people["Tarnfield staff"] --> pages
+
+  subgraph app["Next.js app on Vercel"]
+    pages["Pages<br/>Inbox, Queue, Workbench, Audit"]
+    receive["POST /api/inbox/receive"]
+    api["Other API routes"]
+    pipeline["Agent pipeline<br/>src/lib/pipeline.ts"]
+    policy["Policy system API<br/>stand-in"]
+  end
+
+  pages --> api
+  receive --> pipeline
+  api --> pipeline
+  pipeline --> llm["Model provider<br/>Anthropic, OpenAI, Google or Mistral"]
+  pipeline --> policy
+  api --> policy
+  app --> db[("Postgres")]
 ```
+
+| Layer             | Built with                          | Job                                                                    |
+| ----------------- | ----------------------------------- | ---------------------------------------------------------------------- |
+| **Pages**         | Next.js App Router, React, Tailwind | Read the database on the server and send ready-made pages              |
+| **API**           | Route handlers and Zod              | Check the session, the role and the input before changing anything     |
+| **Agents**        | AI SDK                              | Run a loop of model calls and tools that ends in schema-checked output |
+| **Data**          | Postgres and Drizzle                | Hold submissions, files, agent traces, audit records and accounts      |
+| **Sign-in**       | Better Auth                         | Accounts and sessions, in the same database                            |
+| **Policy system** | REST API                            | A stand-in for the system of record, reached only over HTTP            |
+
+### What happens to a submission
+
+```mermaid
+flowchart TD
+  mail["Email arrives"] --> match{"Reply to an<br/>open file?"}
+  match -->|No| open["Open a new file"]
+  match -->|Yes| add["Add it to that file"]
+  open --> a1
+  add --> a1
+  a1["1. Extraction and SOV"] --> a2["2. Clearance"] --> a3["3. Completeness"] --> a4["4. Appetite triage"]
+  a4 --> ok{"Complete?"}
+  ok -->|No| draft["Assistant edits and approves<br/>the drafted email"]
+  draft -->|Broker replies| add
+  ok -->|"Yes, but a value is uncertain"| check["Assistant confirms<br/>or corrects it"]
+  check --> decide
+  ok -->|Yes| decide["Underwriter decides"]
+  decide --> audit["Audit record, then<br/>policy system update"]
+```
+
+Correcting a value runs only agents 3 and 4 again. A referral goes to the next authority level, which then decides.
+
+### How an agent run works
+
+1. A request claims the submission by locking its row, so two people cannot start the same run.
+2. The API answers at once with `202`. The run continues after the response, using Next.js `after()`.
+3. Each agent saves its result when it finishes, and each model step is saved as it happens.
+4. While a run is active, open pages ask for new data every 2 seconds and show which agent is working and for how long.
+5. If an agent fails, the run stops, the file is marked as failed with the reason, and anyone can run it again. A run that dies without a result can be restarted after 10 minutes, or longer if `LLM_TIMEOUT_SECONDS` is raised.
+
+### What the agents do
 
 **The model interprets; code reads and calculates.**
 
@@ -121,6 +173,29 @@ Every model step stores `model_id`, `prompt_version`, `appetite_guide_version`, 
 
 **Change control.** Guides and prompts move from draft to approved by Compliance or the CUO, and the author cannot approve their own change. An approved guide takes over on its effective date. An open file keeps the guide it was triaged with until the agents run again.
 
+### Data
+
+| Tables                                                          | Contents                                                                           |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `submissions`, `emails`, `documents`                            | Each file, its thread, and the original attachments with their SHA-256 hashes      |
+| `agent_runs`, `agent_steps`                                     | Every run and every model or rules step                                            |
+| `audit_records`, `audit_events`                                 | Decisions and activity. Insert only                                                |
+| `guide_versions`, `prompt_versions`, `change_approvals`         | Versioned guides and prompts, and who approved them                                |
+| `eval_cases`, `eval_runs`, `eval_results`                       | Known answers and scores                                                           |
+| `policy_accounts`, `policy_submissions`                         | The stand-in policy system. The rest of the app reaches these only through its API |
+| `users`, `sessions`, `accounts`, `verifications`, `rate_limits` | Staff and sign-in                                                                  |
+
+### Loading states
+
+- **Opening a page:** an outline in the shape of that page appears at once (`src/components/skeletons.tsx`, one `loading.tsx` per route).
+- **Agents working:** a pixel loader names the current task, finished tasks stay listed above it, and values not yet known show as grey blocks.
+- **Buttons:** show the loader and cannot be pressed twice. They stay busy until the updated page is on screen.
+- **Signed-out visitors** are redirected before any outline is sent. `src/proxy.ts` tells the layout which page to return them to.
+
+Animations stop for people who ask their system for reduced motion.
+
+### Where to find things
+
 | Path                                           | Contents                                                     |
 | ---------------------------------------------- | ------------------------------------------------------------ |
 | `src/lib/agents`                               | The four agents, prompts, provider switch and step logging   |
@@ -130,6 +205,9 @@ Every model step stores `model_id`, `prompt_version`, `appetite_guide_version`, 
 | `src/lib/authority.ts`                         | The authority matrix, shared by the API and the decision bar |
 | `src/lib/{pipeline,intake,decisions,evals}.ts` | Orchestration, email matching, audit records, eval scoring   |
 | `src/app/api`                                  | HTTP API, including the stand-in policy system               |
+| `src/components`                               | Screens, skeletons and shared controls                       |
+| `src/db`, `drizzle`                            | Schema and migrations                                        |
+| `scripts`                                      | Seeding, local database, accounts and inbox processing       |
 | `src/app/globals.css`                          | Every design token. Components use named classes only        |
 | `public/samples`                               | Generated PDFs and spreadsheets, and the 22-page guide       |
 

@@ -141,6 +141,13 @@ Every custom value is a named token in `src/app/globals.css`. Components use tho
   - Displays authority check (e.g., `TIV $18.4M · Requires Senior UW` — disables Quote if current role lacks authority, prompting `Refer to Senior UW`).
   - Explicit human decision controls: **Quote** | **Decline** | **Refer** + required rationale input (and mandatory structured override selector when disagreeing with the agent's recommendation).
 
+### H. Loading States
+
+- **Pixel loader:** nine small squares that light up in a scattered order, in the text colour. Use it for all work in progress (`src/components/ui/spinner.tsx`).
+- **Agent activity:** the loader beside the current task in the present tense ("Searching the policy system"), with elapsed time. Finished tasks stay above it in quiet past tense ("Read the email and documents").
+- **Page outlines:** grey blocks in the layout of the real page, so nothing jumps when it arrives.
+- **Buttons:** the loader replaces the status dot, and the label says what is happening ("Sending").
+
 ---
 
 ## 6. View Layout Blueprints
