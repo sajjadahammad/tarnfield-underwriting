@@ -5,6 +5,7 @@ import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db, t } from "@/db";
 import { auth } from "@/lib/auth";
+import { setupProblem } from "@/lib/setup";
 import type { Role } from "@/lib/types";
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
@@ -42,9 +43,10 @@ export async function requireSession(req: Request) {
   if (!["GET", "HEAD"].includes(req.method) && origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) throw new HttpError(403, "This request came from another site.");
   return currentUser();
 }
-/** For pages. Sends anyone who is not signed in to the sign-in page, and back afterwards. */
+/** For pages. Sends anyone who is not signed in to the sign-in page, and back afterwards. If setup is unfinished, that page says what is wrong. */
 export async function pageUser(from: string): Promise<SessionUser> {
-  return (await sessionUser()) ?? redirect(`/login?next=${encodeURIComponent(from)}`);
+  const u = await sessionUser().catch(async (e) => { if (await setupProblem()) return null; throw e; });
+  return u ?? redirect(`/login?next=${encodeURIComponent(from)}`);
 }
 /** Compares secrets without revealing how much of one matched. */
 export const sameSecret = (a: string | null, b: string) => timingSafeEqual(Buffer.from(sha256(a ?? "")), Buffer.from(sha256(b)));

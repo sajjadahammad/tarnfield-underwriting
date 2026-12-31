@@ -12,6 +12,9 @@ const logAuth = async (userId: string, action: string) => {
 const HOURS = 60 * 60;
 
 function build() {
+  // Better Auth also reads this setting itself, so a missing https:// is added where both will see it.
+  const url = process.env.BETTER_AUTH_URL?.trim();
+  if (url && !/^https?:\/\//.test(url)) process.env.BETTER_AUTH_URL = `https://${url}`;
   const onVercel = !!process.env.VERCEL;
   const hosts = onVercel ? [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL].filter((h): h is string => !!h) : ["localhost:*", "127.0.0.1:*"];
   if (process.env.NODE_ENV === "production" && (process.env.BETTER_AUTH_SECRET ?? "").length < 32) throw new Error("Set BETTER_AUTH_SECRET to at least 32 random characters. Create one with `openssl rand -base64 32`.");
