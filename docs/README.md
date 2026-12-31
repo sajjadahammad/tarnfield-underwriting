@@ -70,7 +70,7 @@ To run the agents there:
 3. Choose the provider, paste the key and select **Test and save**.
 4. Open a submission and select **Run agents**.
 
-Without a key you can still sign in, read the submissions and look around. Only the agents and evals need one. Runs are billed to your account and send the submission's emails and documents to that provider, so set a spending limit with them first.
+A window explains this after you sign in, and again if you start the agents without a key. Without a key you can still sign in, read the submissions and look around. Only the agents and evals need one. Runs are billed to your account and send the submission's emails and documents to that provider, so set a spending limit with them first.
 
 ### Use a free model on your own computer
 

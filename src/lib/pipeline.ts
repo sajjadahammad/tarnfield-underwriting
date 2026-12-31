@@ -37,7 +37,7 @@ export async function loadDocs(submissionId: string): Promise<SourceDoc[]> {
 
 export async function assertCapacity(own?: OwnKey) {
   const p = providerStatus(own);
-  if (!p.ready) throw new HttpError(503, p.problem!);
+  if (!p.ready) throw new HttpError(424, p.problem!); // The browser answers 424 with the AI setup window.
   // The limit protects the server's bill. People on their own key pay for their own runs.
   if (own) return;
   const max = Number(process.env.MAX_AGENT_RUNS_PER_DAY || 200);

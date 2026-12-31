@@ -37,8 +37,3 @@ function OwnKeyForm({ saved, done }: { saved: OwnKeyView | null; done: () => voi
     </div>
   );
 }
-/** Shown in the page notice when the agents have no model to run on. */
-export function OwnKeyButton() {
-  const [open, setOpen] = useState(false);
-  return <><Button size="sm" onClick={() => setOpen(true)}>Use your own key</Button><OwnKeySheet open={open} onOpenChange={setOpen} saved={null} /></>;
-}
