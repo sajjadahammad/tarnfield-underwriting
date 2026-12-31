@@ -25,7 +25,7 @@ export default async function Page() {
 const Id = ({ v }: { v: string }) => <span className="cite whitespace-nowrap">{v}</span>;
 function Ledger({ title, api, head, rows }: { title: string; api: string; head: string[]; rows: React.ReactNode[][] }) {
   return (
-    <section className="glass p-4">
+    <section>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="display text-title-sm">{title}</h2><code className="cite text-ink-3">{api}</code></div>
       <div className="card overflow-x-auto"><table className="w-full text-left"><thead><tr className="border-b border-line">{head.map((h) => <th key={h} scope="col" className="caption whitespace-nowrap px-3 py-2.5">{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line last:border-0">{r.map((c, j) => <td key={j} className="px-3 py-2.5 tabular-nums">{c}</td>)}</tr>)}</tbody></table>{!rows.length && <p className="px-4 py-8 text-center text-ink-3">No records.</p>}</div>
     </section>

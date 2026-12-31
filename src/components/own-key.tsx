@@ -27,7 +27,7 @@ function OwnKeyForm({ saved, done }: { saved: OwnKeyView | null; done: () => voi
         <Field label={`${p.label} API key`}><Input type="password" autoComplete="off" spellCheck={false} required minLength={10} value={key} onChange={(e) => setKey(e.target.value)} /></Field>
         <a className="inline-flex items-center gap-1 underline" href={p.keys} target="_blank" rel="noreferrer">Get a key from {p.label}<ExternalLink aria-hidden className="size-3" /></a>
         <Field label="Model (optional)" hint={`Leave empty to use ${p.model}.`}><Input value={model} onChange={(e) => setModel(e.target.value)} placeholder={p.model} autoComplete="off" spellCheck={false} /></Field>
-        <Button type="submit" variant="primary" dot loading={busy === "save"} disabled={!!busy || key.trim().length < 10} className="w-full">{busy === "save" ? "Testing the key" : "Test and save"}</Button>
+        <Button type="submit" variant="primary" loading={busy === "save"} disabled={!!busy || key.trim().length < 10} className="w-full">{busy === "save" ? "Testing the key" : "Test and save"}</Button>
       </form>
       <ul className="list-disc space-y-1 pl-5 text-ink-2">
         <li>The key is encrypted in this browser. It is not stored in our database, and signing out removes it.</li>

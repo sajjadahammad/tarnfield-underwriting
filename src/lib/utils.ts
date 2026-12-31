@@ -3,7 +3,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 // Teaches tailwind-merge our own names, so `text-ui` is a size and not a colour.
 const merge = extendTailwindMerge({
-  extend: { classGroups: { "font-size": [{ text: ["micro", "ui", "card", "kpi", "title-sm", "title", "title-lg"] }], rounded: [{ rounded: ["panel", "card", "item", "control"] }], shadow: [{ shadow: ["panel", "card", "control"] }] } },
+  extend: { classGroups: { "font-size": [{ text: ["micro", "ui", "card", "kpi", "title-sm", "title", "title-lg"] }], rounded: [{ rounded: ["panel", "card", "item", "control"] }] } },
 });
 export const cn = (...v: ClassValue[]) => merge(clsx(v));
 

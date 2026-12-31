@@ -50,15 +50,15 @@ export function SourceViewer({ docs }: { docs: ViewDoc[] }) {
   const { target, show } = useSource();
   const doc = docs.find((d) => d.id === target?.docId) ?? docs.find((d) => d.parsed.kind === "pdf") ?? docs[0];
   const t = target?.docId === doc?.id ? target : null;
-  if (!doc) return <section id="source-viewer" className="glass p-6 text-ink-2">No documents were attached.</section>;
+  if (!doc) return <section id="source-viewer" className="card p-6 text-ink-2">No documents were attached.</section>;
   return (
-    <section id="source-viewer" aria-label="Source document" className="glass flex min-h-0 flex-col p-4">
+    <section id="source-viewer" aria-label="Source document" className="card flex min-h-0 flex-col p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="display text-title-sm">Source</h2>
         <Button asChild variant="ghost" size="sm"><a href={doc.url} download={doc.filename}><Download className="size-3.5" />Original file</a></Button>
       </div>
       <div role="tablist" aria-label="Documents" className="mb-3 flex gap-1 overflow-x-auto pb-1">
-        {docs.map((d) => <button key={d.id} role="tab" type="button" aria-selected={d.id === doc.id} onClick={() => show(d.id, d.parsed.kind === "pdf" ? "p.1" : d.parsed.kind === "email" ? "email" : "")} className={cn("whitespace-nowrap rounded-full px-3 py-1.5 text-micro font-semibold transition-colors", d.id === doc.id ? "bg-ink text-white" : "bg-white/70 text-ink-2 hover:bg-white")}>{d.filename}</button>)}
+        {docs.map((d) => <button key={d.id} role="tab" type="button" aria-selected={d.id === doc.id} onClick={() => show(d.id, d.parsed.kind === "pdf" ? "p.1" : d.parsed.kind === "email" ? "email" : "")} className={cn("whitespace-nowrap rounded-control px-2.5 py-1.5 text-micro font-semibold transition-colors", d.id === doc.id ? "bg-slate-200 text-ink" : "text-ink-2 hover:text-ink")}>{d.filename}</button>)}
       </div>
       {doc.parsed.kind === "pdf" ? <PdfView key={doc.id} url={doc.url} location={t?.location ?? "p.1"} quote={t?.quote ?? ""} n={t?.n ?? 0} onPage={(p) => show(doc.id, `p.${p}`)} />
         : doc.parsed.kind === "email" ? <EmailView text={doc.parsed.text} quote={t?.quote ?? ""} />
@@ -92,7 +92,7 @@ function SheetView({ parsed, location, n }: { parsed: Extract<ParsedDoc, { kind:
             </tr>); })}</tbody>
         </table>
       </div>
-      <div className="flex gap-1 border-t border-line bg-subtle px-2 py-1.5">{parsed.sheets.map((s) => <button key={s.name} type="button" onClick={() => setTab(s.name)} className={cn("rounded-md px-2.5 py-1 text-micro font-medium", s === sheet ? "bg-white shadow-control" : "text-ink-3")}>{s.name}</button>)}{sheet.rows.length > WINDOW && <span className="caption ml-auto self-center">Rows {start} to {start + rows.length - 1} of {sheet.rows.length}</span>}</div>
+      <div className="flex gap-1 border-t border-line bg-subtle px-2 py-1.5">{parsed.sheets.map((s) => <button key={s.name} type="button" onClick={() => setTab(s.name)} className={cn("rounded-md px-2.5 py-1 text-micro font-medium", s === sheet ? "bg-white" : "text-ink-3")}>{s.name}</button>)}{sheet.rows.length > WINDOW && <span className="caption ml-auto self-center">Rows {start} to {start + rows.length - 1} of {sheet.rows.length}</span>}</div>
     </div>
   );
 }

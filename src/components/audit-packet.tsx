@@ -13,7 +13,7 @@ export function AuditPacket({ r, print }: { r: AuditRecord; print?: boolean }) {
   return (
     <article className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="cite text-ink-3">{r.submissionRef} · record {r.seq}</p><h2 className="display text-title">{r.insuredName}</h2><p className="mt-1 text-ink-2">{s.submission.brokerFirm}. Starts {fmtDate(s.submission.policyStartDate)}. TIV {money(s.submission.tiv)}.</p></div>
-        <Badge tone={r.verified ? "ok" : "bad"} dot={false}>{r.verified ? <ShieldCheck className="size-3.5" /> : <ShieldAlert className="size-3.5" />}{r.verified ? "Snapshot matches its hash" : "Snapshot does not match its hash"}</Badge></header>
+        <Badge tone={r.verified ? "ok" : "bad"}>{r.verified ? <ShieldCheck className="size-3.5" /> : <ShieldAlert className="size-3.5" />}{r.verified ? "Snapshot matches its hash" : "Snapshot does not match its hash"}</Badge></header>
       <Part title="Who decided, and why">
         <div className="flex flex-wrap items-center gap-2"><DecisionBadge d={dec.decision} /><span className="font-semibold">{dec.decidedBy}, {ROLE_LABEL[dec.decidedRole]}</span><span className="text-ink-3">{fmtStamp(dec.decidedAt)}</span>{dec.isOverride && <Badge tone="warn">Override</Badge>}{dec.resolvesReferral && <Badge tone="tier">Referral resolved</Badge>}</div>
         <p className="mt-2 whitespace-pre-wrap leading-relaxed">{dec.rationale}</p>

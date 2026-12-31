@@ -12,8 +12,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <TopNav user={u} ownKey={ownKeyView(own)} serverModel={own || !p.ready ? null : p.modelId} />
-      {notice && <div role="status" className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-item bg-warn-bg px-4 py-2 text-warn sm:mx-6"><p>{notice}</p><OwnKeyButton /></div>}
-      <main className="px-4 pb-6 sm:px-6">{children}</main>
+      {notice && <div role="status" className="flex flex-wrap items-center justify-between gap-2 bg-warn-bg px-4 py-2 text-warn sm:px-6"><p>{notice}</p><OwnKeyButton /></div>}
+      <main className="px-4 pb-6 pt-4 sm:px-6">{children}</main>
     </>
   );
 }

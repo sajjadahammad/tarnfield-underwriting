@@ -6,42 +6,46 @@ import { useLive } from "@/lib/client";
 import type { Detail, SubmissionRow } from "@/lib/queries";
 import { money, type Role } from "@/lib/types";
 import { cn, fmtDate } from "@/lib/utils";
+import { nextStep } from "@/lib/workflow";
 import { ClearanceCard, SyncCard } from "./clearance";
 import { EmailThread } from "./email-thread";
+import { NextStepBar } from "./next-step";
 import { PipelineStrip } from "./pipeline-strip";
 import { Badge, DecisionBadge, StartBadge, StatusBadge, TierBadge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
 import { LinkSpinner } from "./ui/spinner";
 
-const FILTERS: [string, (r: SubmissionRow) => boolean][] = [["All", () => true], ["Incomplete", (r) => ["incomplete", "awaiting_broker"].includes(r.status)], ["Pending approval", (r) => r.pendingDraft]];
-export function Inbox({ rows, detail: d, role }: { rows: SubmissionRow[]; detail: Detail | null; role: Role }) {
-  const [f, setF] = useState(0), shown = rows.filter(FILTERS[f][1]);
+export function Inbox({ rows, detail: d, user }: { rows: SubmissionRow[]; detail: Detail | null; user: { id: string; role: Role } }) {
+  const mine = (r: SubmissionRow) => !!nextStep(r, user)?.mine, role = user.role;
+  const filters: [string, (r: SubmissionRow) => boolean][] = [["All", () => true], ["Needs you", mine], ["Incomplete", (r) => ["incomplete", "awaiting_broker"].includes(r.status)]];
+  const [f, setF] = useState(0), shown = rows.filter(filters[f][1]), open = rows.find((r) => r.id === d?.id), step = open && nextStep(open, user);
   useLive(rows.some((r) => r.status === "processing"));
   // While the agents read, a value that is not known yet is on its way rather than absent.
   const none = d?.status === "processing" ? <Skeleton className="h-3.5 w-16" /> : "—";
   return (
     <div className="layout-inbox">
-      <aside aria-label="Submissions" className="glass flex max-h-96 min-h-0 flex-col p-4 xl:max-h-none">
-        <h1 className="display mb-3 text-title">Inbox</h1>
-        <div role="group" aria-label="Filter" className="mb-3 flex flex-wrap gap-1">{FILTERS.map(([l, fn], i) => <button key={l} type="button" aria-pressed={f === i} onClick={() => setF(i)} className={cn("rounded-full px-2.5 py-1 text-micro font-semibold", f === i ? "bg-ink text-white" : "bg-white/70 text-ink-2 hover:bg-white")}>{l} <span className="tabular-nums opacity-70">{rows.filter(fn).length}</span></button>)}</div>
-        <ul className="pane-scroll -mx-1 min-h-0 flex-1 space-y-2 px-1 pb-1">
+      <aside aria-label="Submissions" className="card flex max-h-96 min-h-0 flex-col overflow-hidden xl:max-h-none">
+        <h1 className="display px-4 pb-2 pt-3.5 text-title">Inbox</h1>
+        <div role="group" aria-label="Filter" className="flex flex-wrap gap-1 border-b border-line px-3 pb-3">{filters.map(([l, fn], i) => <button key={l} type="button" aria-pressed={f === i} onClick={() => setF(i)} className={cn("whitespace-nowrap rounded-control px-2 py-1 text-xs font-medium", f === i ? "bg-slate-200 text-ink" : "text-ink-2 hover:text-ink")}>{l} <span className="tabular-nums opacity-70">{rows.filter(fn).length}</span></button>)}</div>
+        <ul className="pane-scroll min-h-0 flex-1 divide-y divide-line">
           {shown.map((r) => (
-            <li key={r.id}><Link href={`/inbox?id=${r.id}`} aria-current={r.id === d?.id ? "true" : undefined} scroll={false} className={cn("block rounded-item border bg-white p-3 transition-colors", r.id === d?.id ? "border-ink" : "border-line hover:border-line-strong")}>
-              <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{r.insuredName}</span><LinkSpinner className="text-ink-3" /></span><span className="block truncate text-xs text-ink-2">{r.brokerFirm}</span>
+            <li key={r.id}><Link href={`/inbox?id=${r.id}`} aria-current={r.id === d?.id ? "true" : undefined} scroll={false} className={cn("block px-4 py-3 -outline-offset-2", r.id === d?.id ? "bg-slate-100" : "hover:bg-subtle")}>
+              <span className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2">{mine(r) && <span className="size-2 shrink-0 rounded-full bg-source-dot"><span className="sr-only">Needs you</span></span>}<span className="truncate font-semibold">{r.insuredName}</span></span><LinkSpinner className="text-ink-3" /></span><span className="block truncate text-xs text-ink-2">{r.brokerFirm}</span>
               <span className="mt-2 flex items-center justify-between gap-2"><StatusBadge s={r.status} /><span className="caption whitespace-nowrap tabular-nums">{r.policyStartDate ? <><span className="sr-only">Policy starts </span>{fmtDate(r.policyStartDate)}</> : `Received ${fmtDate(r.receivedAt)}`}</span></span>
             </Link></li>
           ))}
-          {!shown.length && <li className="px-1 py-6 text-center text-ink-3">Nothing here.</li>}
+          {!shown.length && <li className="px-1 py-6 text-center text-ink-3">{f === 1 ? "Nothing is waiting for you." : "Nothing here."}</li>}
         </ul>
       </aside>
-      {!d ? <section className="glass p-10 text-center text-ink-2 xl:col-span-2">{rows.length ? "Choose a submission." : "The inbox is empty. Use New Submission to send the first one."}</section> : <>
-        <section aria-label={d.insuredName} className="glass pane-scroll min-w-0 space-y-4 p-4 sm:p-5">
-          <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="cite text-ink-3">{d.ref}</p><h2 className="display text-title">{d.insuredName}</h2><p className="mt-1 flex items-center gap-1.5 text-ink-2">{d.brokerFirm}<Paperclip className="ml-2 size-3.5" />{d.documents.filter((x) => x.parsed.kind !== "email").length} files</p></div><StatusBadge s={d.status} /></header>
+      {!d ? <section className="card p-10 text-center text-ink-2 xl:col-span-2">{rows.length ? "Choose a submission." : "The inbox is empty. Use New Submission to send the first one."}</section> : <>
+        <section aria-label={d.insuredName} className="pane-scroll min-w-0 space-y-3">
+          <header className="flex flex-wrap items-start justify-between gap-3 pb-1"><div><p className="cite text-ink-3">{d.ref}</p><h2 className="display text-title">{d.insuredName}</h2><p className="mt-1 flex items-center gap-1.5 text-ink-2">{d.brokerFirm}<Paperclip className="ml-2 size-3.5" />{d.documents.filter((x) => x.parsed.kind !== "email").length} files</p></div><StatusBadge s={d.status} /></header>
+          {step && step.kind !== "run" && d.status !== "processing" && <NextStepBar step={step}>{(step.kind === "decide" || step.kind === "review") && <Button asChild size="sm" variant={step.mine ? "primary" : "secondary"}><Link href={`/submissions/${d.id}`}>{step.mine ? (step.kind === "decide" ? "Decide" : "Check values") : "Open file"}<ArrowRight className="size-3.5" /></Link></Button>}</NextStepBar>}
           <PipelineStrip d={d} />
           <EmailThread d={d} role={role} />
         </section>
-        <aside aria-label="Summary" className="glass pane-scroll space-y-3 p-4">
+        <aside aria-label="Summary" className="pane-scroll space-y-3">
           <section className="card p-4">
             <h2 className="mb-3 text-card font-semibold">Summary</h2>
             <dl className="space-y-2.5">

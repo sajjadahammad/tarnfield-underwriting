@@ -21,7 +21,7 @@ export function LoginForm({ next }: { next: string }) {
       <Field label="Email"><Input name="email" type="email" autoComplete="username" required autoFocus /></Field>
       <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
       {error && <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-bad">{error}</p>}
-      <Button type="submit" variant="primary" dot loading={busy} className="w-full">{busy ? "Signing in" : "Sign in"}</Button>
+      <Button type="submit" variant="primary" loading={busy} className="w-full">{busy ? "Signing in" : "Sign in"}</Button>
       <p className="caption">Forgot your password? Ask your administrator for a new one.</p>
     </form>
   );

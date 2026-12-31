@@ -29,7 +29,7 @@ export function SyncCard({ d, role }: { d: Detail; role: Role }) {
     <section className="card p-4">
       <h2 className="mb-2 text-card font-semibold">Policy system</h2>
       <p className="text-ink-2">{d.policySystemId ? <>Record <span className="cite">{d.policySystemId}</span>{d.syncedAt ? `, verified figures sent ${fmtStamp(d.syncedAt)}.` : ", receipt only. Figures are not verified yet."}</> : "No record yet."}</p>
-      <Button className="mt-3 w-full" dot variant={d.syncedAt ? "secondary" : "primary"} loading={!!busy} disabled={!d.extraction || d.status === "processing" || decided || role === "compliance"} onClick={() => void run("sync", () => api<{ policySystemId: string }>(`/api/submissions/${d.id}/sync`), (r) => `Synced to ${r.policySystemId}`)}>{busy ? "Syncing" : d.syncedAt ? "Sync again" : "Sync to Policy System"}</Button>
+      <Button className="mt-3 w-full" loading={!!busy} disabled={!d.extraction || d.status === "processing" || decided || role === "compliance"} onClick={() => void run("sync", () => api<{ policySystemId: string }>(`/api/submissions/${d.id}/sync`), (r) => `Synced to ${r.policySystemId}`)}>{busy ? "Syncing" : d.syncedAt ? "Sync again" : "Sync to Policy System"}</Button>
     </section>
   );
 }

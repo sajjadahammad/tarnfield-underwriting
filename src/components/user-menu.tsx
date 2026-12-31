@@ -24,7 +24,7 @@ export function UserMenu({ user, ownKey, serverModel }: { user: { name: string; 
   return (
     <>
       <DropdownMenu.Root>
-        <DropdownMenu.Trigger disabled={leaving} aria-busy={leaving || undefined} className="flex items-center gap-2 rounded-full border border-white/80 bg-white/70 py-1.5 pl-3.5 pr-3 text-ui font-medium hover:bg-white">
+        <DropdownMenu.Trigger disabled={leaving} aria-busy={leaving || undefined} className="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-ui font-medium hover:bg-slate-100">
           {leaving ? "Signing out" : <>{user.name}<span className="hidden text-ink-3 sm:inline">{ROLE_LABEL[user.role]}</span></>}{leaving ? <Spinner /> : <ChevronDown aria-hidden className="size-3.5 text-ink-3" />}
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -59,7 +59,7 @@ function PasswordForm({ done }: { done: () => void }) {
       <Field label="New password" hint="At least 12 characters."><Input name="new" type="password" autoComplete="new-password" minLength={12} required /></Field>
       <Field label="New password again"><Input name="again" type="password" autoComplete="new-password" minLength={12} required /></Field>
       {error && <p role="alert" className="rounded-control bg-bad-bg px-3 py-2 text-bad">{error}</p>}
-      <Button type="submit" variant="primary" dot loading={busy}>{busy ? "Saving" : "Save password"}</Button>
+      <Button type="submit" variant="primary" loading={busy}>{busy ? "Saving" : "Save password"}</Button>
     </form>
   );
 }

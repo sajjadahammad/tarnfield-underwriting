@@ -37,27 +37,26 @@ function Progress({ steps, first, startedAt }: { steps: Step[]; first: AgentName
   );
 }
 
-/** Four agent nodes on a dotted grid. Each opens its full trace. */
+/** Four agent nodes on a bg-subtle grid. Each opens its full trace. */
 export function AgentNodes({ steps, running, first = "extraction", flags = {} }: { steps: Step[]; running: boolean; first?: AgentName; flags?: Partial<Record<AgentName, string>> }) {
   const [open, setOpen] = useState<AgentName | null>(null);
   const current = running ? currentAgent(steps, first) : null, mine = steps.filter((s) => s.agent === open);
   return (
     <>
-      <ol className="dotted flex flex-wrap items-center gap-2 rounded-item border border-line p-3">
+      <div className="@container"><ol className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
         {AGENTS.map((a, i) => {
           const s = steps.filter((x) => x.agent === a), failed = !running && !!s.at(-1)?.error, busy = current === a, ms = s.reduce((n, x) => n + x.latencyMs, 0);
           const Icon = failed ? CircleAlert : s.length ? Check : Minus;
           return (
-            <li key={a} className="flex items-center gap-2">
-              {i > 0 && <span aria-hidden className="hidden h-px w-3 bg-line-strong 2xl:block" />}
-              <button type="button" disabled={!s.length} onClick={() => setOpen(a)} className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors", !s.length && !busy && "opacity-60", busy ? "border-ink bg-ink text-white" : failed ? "border-bad-dot/30 bg-bad-bg text-bad" : flags[a] ? "border-warn-dot/30 bg-warn-bg text-warn" : "border-line bg-white hover:border-line-strong")}>
-                {busy ? <Spinner /> : <Icon aria-hidden className={cn("size-3.5", s.length > 0 && !failed && !flags[a] && "text-ok-dot")} />}{i + 1}. {AGENT_LABEL[a]}
-                {(flags[a] || (s.length > 0 && !busy)) && <span className="font-normal opacity-75 tabular-nums">{flags[a] ?? secs(ms)}</span>}
+            <li key={a}>
+              <button type="button" disabled={!s.length} onClick={() => setOpen(a)} className={cn("flex h-full w-full items-start gap-2 rounded-control border px-2.5 py-2 text-left text-xs font-medium transition-colors", !s.length && !busy && "opacity-60", busy ? "border-ink bg-ink text-white" : failed ? "border-bad-dot/30 bg-bad-bg text-bad" : flags[a] ? "border-warn-dot/30 bg-warn-bg text-warn" : "border-line bg-white hover:border-line-strong")}>
+                {busy ? <Spinner className="mt-0.5" /> : <Icon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", s.length > 0 && !failed && !flags[a] && "text-ok-dot")} />}<span className="min-w-0"><span className="sr-only">Step {i + 1}: </span>{AGENT_LABEL[a]}
+                <span className="block text-micro font-normal opacity-80 tabular-nums">{busy ? "Working" : flags[a] ?? (s.length ? secs(ms) : "Not run")}</span></span>
               </button>
             </li>
           );
         })}
-      </ol>
+      </ol></div>
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)} title={open ? AGENT_LABEL[open] : ""} description={open ? `${mine.length} step${mine.length === 1 ? "" : "s"}, ${secs(mine.reduce((n, x) => n + x.latencyMs, 0))}, ${mine.reduce((n, x) => n + x.tokenUsage.totalTokens, 0).toLocaleString("en-US")} tokens` : undefined}>
         <ol className="space-y-3">{mine.map((s, i) => (
           <li key={i} className="card p-4">
@@ -87,7 +86,7 @@ export function PipelineStrip({ d }: { d: Detail }) {
     <section aria-label="Agent pipeline" className="card p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-card font-semibold">Agent pipeline</h2>
-        {!closed && <Button size="sm" variant={d.run ? "ghost" : "primary"} dot={!d.run} loading={!!busy || running} onClick={() => void run("process", () => api(`/api/submissions/${d.id}/process`), "The agents have started")}>{d.run && !busy && !running && <RotateCw className="size-3.5" />}{busy ? "Starting" : running ? "Working" : d.run ? "Run again" : "Run agents"}</Button>}
+        {!closed && <Button size="sm" variant={d.run ? "ghost" : "primary"} loading={!!busy || running} onClick={() => void run("process", () => api(`/api/submissions/${d.id}/process`), "The agents have started")}>{d.run && !busy && !running && <RotateCw className="size-3.5" />}{busy ? "Starting" : running ? "Working" : d.run ? "Run again" : "Run agents"}</Button>}
       </div>
       <AgentNodes steps={d.run?.steps ?? []} running={running} first={first} flags={flags} />
       {running && d.run && <Progress steps={d.run.steps} first={first} startedAt={d.run.startedAt} />}
