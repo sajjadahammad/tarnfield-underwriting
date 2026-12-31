@@ -48,3 +48,8 @@ Thumbs.db
 
 # Written by the Next.js CLI on `next dev`
 /AGENTS.md
+
+# Demo recordings
+/demo/
+*.mp4
+*.webm
