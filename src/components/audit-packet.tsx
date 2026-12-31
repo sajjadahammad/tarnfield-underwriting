@@ -1,6 +1,7 @@
 "use client";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import type { AuditRecord } from "@/lib/queries";
+import { agentResults } from "@/lib/agent-view";
 import { DECISION_LABEL, FIELD_LABEL, money, MONEY_FIELDS, OVERRIDE_CATEGORIES, parseMoney, ROLE_LABEL } from "@/lib/types";
 import { fmtDate, fmtStamp } from "@/lib/utils";
 import { AgentNodes } from "./pipeline-strip";
@@ -30,7 +31,7 @@ export function AuditPacket({ r, print }: { r: AuditRecord; print?: boolean }) {
         {s.clearance && <p className="mt-1 text-ink-2">Clearance: {s.clearance.summary}</p>}
       </Part>
       <Part title="How it was prepared">
-        {!print && <AgentNodes steps={s.agentRun?.steps ?? []} running={false} />}
+        {!print && <AgentNodes steps={s.agentRun?.steps ?? []} phase="finished" results={agentResults({ extraction: s.extraction, clearance: s.clearance, completeness: s.completeness, triage: s.recommendation }, false)} />}
         <ul className="mt-2 space-y-0.5">{models.map((m) => <li key={m} className="cite text-ink-2">{m}</li>)}</ul>
         <p className="mt-2 text-ink-2">{s.emails.filter((e) => e.status !== "superseded").map((e) => `${fmtStamp(e.sentAt)}: ${e.direction === "inbound" ? "received" : e.status === "sent" ? `sent, approved by ${e.approvedBy}` : "draft, not sent"} “${e.subject}”`).join(". ")}.</p>
       </Part>

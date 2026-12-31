@@ -97,7 +97,7 @@ Every extracted value has a mono chip naming its file and place (`SOV.xlsx · R1
 
 ### E. Agent pipeline
 
-Four equal steps, each with its time or its problem underneath. Amber marks a step that found something. Clicking a step opens its prompt version, model, timing and tool calls. While the agents work it sits at the top of the workbench; once they finish it moves to the end.
+Four steps joined by a line, each with its time and what it found, such as "1 missing item". Amber marks something a person should look at, and red marks where a run stopped. It is a row when there is room and a list when there is not. A result from an earlier run is never shown as if this run produced it. Clicking a step opens its prompt version, model, timing and tool calls. While the agents work it sits at the top of the workbench; once they finish it moves to the end.
 
 ### F. Broker emails
 

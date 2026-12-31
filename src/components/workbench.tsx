@@ -112,7 +112,7 @@ function Alerts({ d }: { d: Detail }) {
   if (!hasAlerts(d)) return null;
   return (
     <section id="alerts" aria-label="Alerts" className="scroll-mt-36 space-y-2">
-      {c?.status === "competing_broker" && <Alert tone="bad" title="Another broker submitted this insured first"><p>{c.summary}</p><p className="mt-1 font-medium">{c.recommendedAction}</p></Alert>}
+      {c?.status === "competing_broker" && <Alert tone="bad" title="Another broker has an open submission for this insured"><p>{c.summary}</p><p className="mt-1 font-medium">{c.recommendedAction}</p></Alert>}
       {x.map((k) => <Alert key={k.id} tone={k.severity === "info" ? "warn" : "bad"} title={k.title}><p>{k.detail}</p><div className="mt-2 flex flex-wrap gap-1.5">{k.sources.map((s, i) => <SourceChip key={i} p={s} />)}</div></Alert>)}
       {missing.map((m) => <Alert key={m.id} tone="warn" title={`Missing: ${m.label}`}><p>{m.detail}</p></Alert>)}
     </section>
