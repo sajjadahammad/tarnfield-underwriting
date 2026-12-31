@@ -20,7 +20,7 @@ Tarnfield Commercial Insurance is fictional, and so are all people, brokers, ins
 
 ## Run it locally
 
-You need Node 20.9 or later and an API key for Anthropic, OpenAI or Google.
+You need Node 20.9 or later and an API key for Anthropic, OpenAI, Google or Mistral.
 
 ```bash
 npm install
@@ -178,21 +178,21 @@ Agent runs continue after the response is sent and may use up to 300 seconds, so
 
 ## Environment variables
 
-| Variable                                                                | Required      | Purpose                                                                                                    |
-| ----------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                          | Yes           | Any Postgres 14+                                                                                           |
-| `BETTER_AUTH_SECRET`                                                    | Yes           | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                                   |
-| `BETTER_AUTH_URL`                                                       | Custom domain | The public address of the app                                                                              |
-| `DEMO_PASSWORD`                                                         | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process` |
-| `LLM_PROVIDER`                                                          | Yes           | `anthropic`, `openai` or `google`                                                                          |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` | One of them   | The key for the chosen provider                                                                            |
-| `LLM_MODEL`                                                             | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-carbon`                                              |
-| `LLM_EFFORT`                                                            | No            | `low`, `medium` (default) or `high`                                                                        |
-| `LLM_TIMEOUT_SECONDS`                                                   | No            | Longest one agent may take, retries included. Default 150. Vercel still ends a whole run at 300 seconds    |
-| `MAX_AGENT_RUNS_PER_DAY`                                                | No            | Default 200, counted over 24 hours. An eval uses 7                                                         |
-| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                       | No            | An external policy system, and the key for its API                                                         |
-| `INBOX_WEBHOOK_SECRET`                                                  | Recommended   | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret`                    |
-| `DB_POOL_MAX`                                                           | No            | Database connections per instance, default 5                                                               |
+| Variable                                                                                    | Required      | Purpose                                                                                                    |
+| ------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                              | Yes           | Any Postgres 14+                                                                                           |
+| `BETTER_AUTH_SECRET`                                                                        | Yes           | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                                   |
+| `BETTER_AUTH_URL`                                                                           | Custom domain | The public address of the app                                                                              |
+| `DEMO_PASSWORD`                                                                             | No            | Password for the five demo accounts, 12 characters or more. Read only when seeding and by `agents:process` |
+| `LLM_PROVIDER`                                                                              | Yes           | `anthropic`, `openai`, `google` or `mistral`                                                               |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `MISTRAL_API_KEY` | One of them   | The key for the chosen provider                                                                            |
+| `LLM_MODEL`                                                                                 | No            | Defaults: `claude-opus-5-6`, `gpt-6-astra`, `gemini-4-carbon`, `mistral-medium-2604`                       |
+| `LLM_EFFORT`                                                                                | No            | `low`, `medium` (default) or `high`. On Mistral, `low` turns reasoning off and the others turn it on       |
+| `LLM_TIMEOUT_SECONDS`                                                                       | No            | Longest one agent may take, retries included. Default 150. Vercel still ends a whole run at 300 seconds    |
+| `MAX_AGENT_RUNS_PER_DAY`                                                                    | No            | Default 200, counted over 24 hours. An eval uses 7                                                         |
+| `POLICY_SYSTEM_BASE_URL`, `POLICY_SYSTEM_API_KEY`                                           | No            | An external policy system, and the key for its API                                                         |
+| `INBOX_WEBHOOK_SECRET`                                                                      | Recommended   | Callers of `/api/inbox/receive` from outside the app must send it as `x-webhook-secret`                    |
+| `DB_POOL_MAX`                                                                               | No            | Database connections per instance, default 5                                                               |
 
 Claude Opus 5.6 requires 30-day data retention at Anthropic. An organisation with zero data retention should set `LLM_MODEL=claude-opus-5-5`.
 

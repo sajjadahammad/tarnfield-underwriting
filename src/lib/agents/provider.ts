@@ -1,23 +1,25 @@
 import type { LanguageModel } from "ai";
 
-export type ProviderName = "anthropic" | "openai" | "google" | "test-double";
+export type ProviderName = "anthropic" | "openai" | "google" | "mistral" | "test-double";
 type Effort = "low" | "medium" | "high";
 
 const DEFAULT_MODEL: Record<ProviderName, string> = {
   anthropic: "claude-opus-5-6",
   openai: "gpt-6-astra",
   google: "gemini-4-carbon",
+  // A dated version, so audit records always name one exact model.
+  mistral: "mistral-medium-2604",
   "test-double": "test-double",
 };
 const KEY_VAR: Record<ProviderName, string | null> = {
-  anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GOOGLE_GENERATIVE_AI_API_KEY", "test-double": null,
+  anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GOOGLE_GENERATIVE_AI_API_KEY", mistral: "MISTRAL_API_KEY", "test-double": null,
 };
 
 export type ProviderStatus = { provider: ProviderName; modelId: string; ready: boolean; problem: string | null };
 
 export function providerStatus(): ProviderStatus {
   const raw = (process.env.LLM_PROVIDER || "anthropic").toLowerCase();
-  if (!(raw in DEFAULT_MODEL)) return { provider: "anthropic", modelId: "none", ready: false, problem: `LLM_PROVIDER "${raw}" is not supported. Use anthropic, openai or google.` };
+  if (!(raw in DEFAULT_MODEL)) return { provider: "anthropic", modelId: "none", ready: false, problem: `LLM_PROVIDER "${raw}" is not supported. Use anthropic, openai, google or mistral.` };
   const provider = raw as ProviderName;
   const modelId = process.env.LLM_MODEL || DEFAULT_MODEL[provider];
   if (provider === "test-double" && process.env.NODE_ENV === "production")
@@ -51,6 +53,11 @@ export async function getModel(): Promise<{ model: LanguageModel; modelId: strin
     case "google": {
       const { google } = await import("@ai-sdk/google");
       return { model: google(s.modelId), modelId, providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } } };
+    }
+    case "mistral": {
+      const { mistral } = await import("@ai-sdk/mistral");
+      // Reasoning on these models is either off or on.
+      return { model: mistral(s.modelId), modelId, providerOptions: { mistral: { reasoningEffort: effort === "low" ? "none" : "high" } } };
     }
     case "test-double": {
       const { testDouble } = await import("./test-double");

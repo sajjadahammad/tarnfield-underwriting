@@ -42,6 +42,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.129",
     "@ai-sdk/google": "^4.0.150",
+    "@ai-sdk/mistral": "^4.0.107",
     "@ai-sdk/openai": "^4.0.145",
     "@tanstack/react-table": "^9.3.8",
     "ai": "^7.1.23",
